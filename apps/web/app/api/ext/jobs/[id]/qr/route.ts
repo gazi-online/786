@@ -4,6 +4,7 @@ import { rechargeOrders, rechargeOrderEvents } from '@/drizzle/schema';
 import { UploadJobQrRequestSchema } from '@walletsync/contract';
 import { verifyDeviceForRecharge } from '@/lib/recharge';
 import { broadcastSseEvent } from '@/lib/sse';
+import { notifyMerchantWhatsApp } from '@/lib/whatsapp';
 import { eq, and } from 'drizzle-orm';
 
 const CORS_HEADERS = {
@@ -133,6 +134,14 @@ export async function POST(req: NextRequest, context: RouteContext) {
           qrAmount: cleanAmount,
           qrTimer: qrTimer || '10M:00S',
         });
+
+        notifyMerchantWhatsApp(
+          `WalletSync: UPI QR ready for ${order.operator} ₹${order.amountPaise / 100}. Payable: ₹${cleanAmount} (${qrTimer || '10M'}). Scan on Dashboard.`,
+        );
+      } else {
+        notifyMerchantWhatsApp(
+          `WalletSync Alert: Recharge order needs review (${reviewReason || 'Payable mismatch'}).`,
+        );
       }
 
       return NextResponse.json({

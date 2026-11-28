@@ -8,6 +8,7 @@ import {
 } from '@walletsync/contract';
 import { verifyDeviceForRecharge } from '@/lib/recharge';
 import { broadcastSseEvent } from '@/lib/sse';
+import { notifyMerchantWhatsApp } from '@/lib/whatsapp';
 import { eq, and } from 'drizzle-orm';
 
 const CORS_HEADERS = {
@@ -138,6 +139,16 @@ export async function POST(req: NextRequest, context: RouteContext) {
         status: toStatus,
         detail: detail || null,
       });
+
+      if (toStatus === 'success') {
+        notifyMerchantWhatsApp(
+          `WalletSync: ${order.operator} ₹${order.amountPaise / 100} recharge SUCCESS.${detail?.portalTxnRef ? ` Ref: ${detail.portalTxnRef}` : ''}`,
+        );
+      } else if (toStatus === 'failed' || toStatus === 'needs_review') {
+        notifyMerchantWhatsApp(
+          `WalletSync Alert: ${order.operator} ₹${order.amountPaise / 100} status is ${toStatus}. ${detail?.reason || detail?.message || ''}`.trim(),
+        );
+      }
 
       return NextResponse.json({
         success: true,

@@ -1,0 +1,205 @@
+import crypto from 'node:crypto';
+
+const DEFAULT_GATEWAY_URL = 'https://openwa-integration-service.vercel.app/api/send';
+
+export interface SendWhatsAppParams {
+  phone: string;
+  text: string;
+  apiKey?: string;
+  gatewayUrl?: string;
+}
+
+export interface SendWhatsAppResult {
+  ok: boolean;
+  messageId?: string;
+  error?: string;
+}
+
+/**
+ * Normalizes a phone number for OpenWA WhatsApp delivery.
+ * Strips '@c.us' and non-digits; prepends '91' for 10-digit Indian numbers.
+ */
+export function normalizeWhatsAppPhone(raw: string): string {
+  const digits = raw.replace(/@c\.us$/i, '').replace(/\D/g, '');
+  if (digits.length === 10) {
+    return `91${digits}`;
+  }
+  return digits;
+}
+
+/**
+ * Verifies the HMAC-SHA256 X-OpenWA-Signature header against the raw request body.
+ * Header format: "sha256=<hex>"
+ */
+export function verifyOpenWASignature(
+  rawBody: string,
+  signatureHeader: string | null,
+  secret: string,
+): boolean {
+  if (!signatureHeader || !secret) return false;
+  const expectedHash = crypto
+    .createHmac('sha256', secret)
+    .update(rawBody, 'utf8')
+    .digest('hex');
+  const expectedSignature = `sha256=${expectedHash}`;
+
+  const sigBuf = Buffer.from(signatureHeader, 'utf8');
+  const expBuf = Buffer.from(expectedSignature, 'utf8');
+  if (sigBuf.length !== expBuf.length) return false;
+
+  return crypto.timingSafeEqual(sigBuf, expBuf);
+}
+
+/**
+ * Sends a WhatsApp text message through the configured OpenWA Gateway.
+ */
+export async function sendWhatsAppMessage(
+  params: SendWhatsAppParams,
+): Promise<SendWhatsAppResult> {
+  const apiKey = params.apiKey || process.env.OPENWA_API_KEY;
+  const gatewayUrl =
+    params.gatewayUrl || process.env.OPENWA_GATEWAY_URL || DEFAULT_GATEWAY_URL;
+
+  if (!apiKey) {
+    return {
+      ok: false,
+      error: 'OPENWA_API_KEY is not configured',
+    };
+  }
+
+  const normalizedPhone = normalizeWhatsAppPhone(params.phone);
+  if (normalizedPhone.length < 10) {
+    return {
+      ok: false,
+      error: 'Invalid recipient phone number',
+    };
+  }
+
+  try {
+    const res = await fetch(gatewayUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-API-Key': apiKey,
+      },
+      body: JSON.stringify({
+        phone: normalizedPhone,
+        text: params.text,
+      }),
+    });
+
+    const data = (await res.json().catch(() => null)) as {
+      success?: boolean;
+      error?: string;
+      result?: { messageId?: string; id?: string };
+    } | null;
+
+    if (!res.ok || !data?.success) {
+      return {
+        ok: false,
+        error: data?.error || `OpenWA Gateway returned HTTP ${res.status}`,
+      };
+    }
+
+    const msgId = data.result?.messageId || data.result?.id;
+    return {
+      ok: true,
+      ...(msgId ? { messageId: msgId } : {}),
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Network error sending WhatsApp message',
+    };
+  }
+}
+
+/**
+ * Sends a non-blocking merchant notification to the configured WHATSAPP_NOTIFY_PHONE.
+ */
+export function notifyMerchantWhatsApp(text: string): void {
+  const notifyPhone = process.env.WHATSAPP_NOTIFY_PHONE;
+  const apiKey = process.env.OPENWA_API_KEY;
+  if (!notifyPhone || !apiKey) return;
+
+  void sendWhatsAppMessage({
+    phone: notifyPhone,
+    text,
+    apiKey,
+  }).catch((err) => {
+    console.error('[WhatsApp Notify] Failed to send merchant alert:', err);
+  });
+}
+
+export type ParsedWhatsAppCommand =
+  | { type: 'help' }
+  | { type: 'status' }
+  | { type: 'recharge'; mobile: string; operator?: string; amountRupees: number };
+
+const KNOWN_OPERATORS = ['JIO', 'AIRTEL', 'VI', 'VODAFONE', 'IDEA', 'BSNL'];
+
+/**
+ * Parses incoming WhatsApp commands:
+ * - "HELP" / "MENU"
+ * - "STATUS"
+ * - "9733671094 299" or "9733671094 Jio 299" or "RECHARGE 9733671094 JIO 299"
+ */
+export function parseWhatsAppRechargeCommand(
+  rawText: string,
+): ParsedWhatsAppCommand | null {
+  const text = rawText.trim();
+  if (!text) return null;
+
+  const upper = text.toUpperCase();
+  if (upper === 'HELP' || upper === 'MENU' || upper === 'HI' || upper === 'HELLO') {
+    return { type: 'help' };
+  }
+  if (upper === 'STATUS') {
+    return { type: 'status' };
+  }
+
+  // Strip optional leading "RECHARGE" keyword
+  const cleaned = text.replace(/^recharge\s+/i, '').trim();
+  const tokens = cleaned.split(/[\s,]+/).filter(Boolean);
+
+  if (tokens.length < 2 || tokens.length > 3) {
+    return null;
+  }
+
+  let mobile: string | undefined;
+  let operator: string | undefined;
+  let amountRupees: number | undefined;
+
+  for (const tok of tokens) {
+    const digitsOnly = tok.replace(/\D/g, '');
+    if (!mobile && /^[6-9]\d{9}$/.test(digitsOnly)) {
+      mobile = digitsOnly;
+      continue;
+    }
+
+    const tokUpper = tok.toUpperCase();
+    if (!operator && KNOWN_OPERATORS.includes(tokUpper)) {
+      operator = tokUpper === 'VODAFONE' || tokUpper === 'IDEA' ? 'VI' : tokUpper;
+      continue;
+    }
+
+    if (amountRupees === undefined && /^\d{1,5}$/.test(tok)) {
+      const amt = parseInt(tok, 10);
+      if (amt >= 10 && amt <= 25000) {
+        amountRupees = amt;
+        continue;
+      }
+    }
+  }
+
+  if (mobile && amountRupees !== undefined) {
+    return {
+      type: 'recharge',
+      mobile,
+      ...(operator ? { operator } : {}),
+      amountRupees,
+    };
+  }
+
+  return null;
+}
