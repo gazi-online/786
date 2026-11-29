@@ -70,7 +70,7 @@ export async function GET(req: NextRequest) {
           .from(syncEvents)
           .where(eq(syncEvents.tenantId, session.tenant.id))
           .orderBy(desc(syncEvents.capturedAt))
-          .limit(10);
+          .limit(50);
 
         return { rows: txRows, recentSyncs: syncs };
       });
@@ -78,10 +78,12 @@ export async function GET(req: NextRequest) {
       for (const s of recentSyncs) {
         const counts = s.rowCounts as { portal?: string; balancePaise?: number | null; commissionPaise?: number | null };
         const p = counts?.portal || 'simplewallet';
-        if (!portalStats[p] && (counts?.balancePaise !== undefined || counts?.commissionPaise !== undefined)) {
+        const hasBalance = typeof counts?.balancePaise === 'number';
+        const hasCommission = typeof counts?.commissionPaise === 'number';
+        if (!portalStats[p] && (hasBalance || hasCommission)) {
           portalStats[p] = {
-            balancePaise: counts.balancePaise ?? null,
-            commissionPaise: counts.commissionPaise ?? null,
+            balancePaise: hasBalance ? counts.balancePaise! : null,
+            commissionPaise: hasCommission ? counts.commissionPaise! : null,
             updatedAt: s.capturedAt.toISOString(),
           };
         }

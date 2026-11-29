@@ -16,16 +16,18 @@ export async function GET(req: NextRequest) {
       .from(syncEvents)
       .where(eq(syncEvents.tenantId, session.tenant.id))
       .orderBy(desc(syncEvents.capturedAt))
-      .limit(30);
+      .limit(50);
 
     const portalStats: Record<string, { balancePaise: number | null; commissionPaise: number | null; updatedAt: string }> = {};
     for (const r of rows) {
       const counts = r.rowCounts as { portal?: string; balancePaise?: number | null; commissionPaise?: number | null };
       const p = counts?.portal || 'simplewallet';
-      if (!portalStats[p] && (counts?.balancePaise !== undefined || counts?.commissionPaise !== undefined)) {
+      const hasBalance = typeof counts?.balancePaise === 'number';
+      const hasCommission = typeof counts?.commissionPaise === 'number';
+      if (!portalStats[p] && (hasBalance || hasCommission)) {
         portalStats[p] = {
-          balancePaise: counts.balancePaise ?? null,
-          commissionPaise: counts.commissionPaise ?? null,
+          balancePaise: hasBalance ? counts.balancePaise! : null,
+          commissionPaise: hasCommission ? counts.commissionPaise! : null,
           updatedAt: r.capturedAt.toISOString(),
         };
       }
