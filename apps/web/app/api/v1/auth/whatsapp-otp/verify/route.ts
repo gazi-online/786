@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { getAuthConfig } from '@/lib/auth';
 import { signSessionJwt } from '@/lib/jwt';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { normalizeWhatsAppPhone } from '@/lib/whatsapp';
+import { normalizeWhatsAppPhone, notifyLoginWhatsApp } from '@/lib/whatsapp';
 
 const VerifyOtpSchema = z.object({
   phone: z.string().trim().min(10).max(20),
@@ -143,6 +143,12 @@ export async function POST(req: NextRequest) {
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     maxAge: 60 * 60 * 24 * 7,
+  });
+
+  notifyLoginWhatsApp({
+    method: 'WhatsApp OTP',
+    identifier: normalizedPhone,
+    headers: req.headers,
   });
 
   return response;

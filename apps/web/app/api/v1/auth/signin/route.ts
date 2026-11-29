@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { getTenantSession, getAuthConfig } from '@/lib/auth';
 import { signSessionJwt } from '@/lib/jwt';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { notifyLoginWhatsApp } from '@/lib/whatsapp';
 
 export async function POST(req: NextRequest) {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
@@ -94,6 +95,12 @@ export async function POST(req: NextRequest) {
       maxAge: 60 * 60 * 24 * 7,
     });
   }
+
+  notifyLoginWhatsApp({
+    method: 'Email & Password',
+    identifier: session.user.email || session.user.id,
+    headers: req.headers,
+  });
 
   return response;
 }

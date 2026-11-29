@@ -143,6 +143,79 @@ export function notifyMerchantWhatsApp(text: string): void {
   });
 }
 
+function summarizeUserAgent(ua: string | null): string {
+  if (!ua) return 'Unknown Device';
+  const browser = ua.includes('Edg/')
+    ? 'Edge'
+    : ua.includes('Chrome/')
+      ? 'Chrome'
+      : ua.includes('Firefox/')
+        ? 'Firefox'
+        : ua.includes('Safari/')
+          ? 'Safari'
+          : 'Browser';
+  const os = ua.includes('Windows')
+    ? 'Windows'
+    : ua.includes('Android')
+      ? 'Android'
+      : ua.includes('iPhone') || ua.includes('iPad')
+        ? 'iOS'
+        : ua.includes('Mac OS')
+          ? 'macOS'
+          : ua.includes('Linux')
+            ? 'Linux'
+            : 'Unknown OS';
+  return `${browser} (${os})`;
+}
+
+export interface LoginAlertParams {
+  method: 'WhatsApp OTP' | 'Email & Password';
+  identifier: string;
+  headers: Headers;
+}
+
+/**
+ * Sends a non-blocking login alert with current IP, Vercel Geo location, device info,
+ * and timestamp to the authorized merchant WhatsApp number.
+ */
+export function notifyLoginWhatsApp(params: LoginAlertParams): void {
+  const ip =
+    params.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    params.headers.get('x-real-ip') ||
+    'Unknown';
+
+  let city = '';
+  try {
+    const rawCity = params.headers.get('x-vercel-ip-city');
+    city = rawCity ? decodeURIComponent(rawCity) : '';
+  } catch {
+    city = '';
+  }
+  const region = params.headers.get('x-vercel-ip-country-region') || '';
+  const country = params.headers.get('x-vercel-ip-country') || '';
+  const lat = params.headers.get('x-vercel-ip-latitude') || '';
+  const lon = params.headers.get('x-vercel-ip-longitude') || '';
+
+  const locationParts = [city, region, country].filter(Boolean);
+  const locationText = locationParts.length > 0 ? locationParts.join(', ') : 'Unknown Location';
+  const deviceText = summarizeUserAgent(params.headers.get('user-agent'));
+  const timeText = formatKolkataDate(new Date().toISOString());
+
+  const lines = [
+    '🔐 নতুন লগইন অ্যালার্ট (WalletSync)',
+    '',
+    `👤 ইউজার: ${params.identifier}`,
+    `🔑 মেথড: ${params.method}`,
+    `📍 লোকেশন: ${locationText}`,
+    ...(lat && lon ? [`🗺️ ম্যাপ: https://maps.google.com/?q=${lat},${lon}`] : []),
+    `🌐 IP: ${ip}`,
+    `💻 ডিভাইস: ${deviceText}`,
+    `📅 সময়: ${timeText}`,
+  ];
+
+  notifyMerchantWhatsApp(lines.join('\n'));
+}
+
 function formatOperatorDisplay(operator: string): string {
   const upper = operator.trim().toUpperCase();
   if (upper === 'JIO') return 'Jio';
