@@ -2729,7 +2729,7 @@ export default function DashboardPage() {
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-sm font-semibold text-zinc-700">Operator</span>
-                    <span className="text-xs text-zinc-400">Customer-er operator bachun</span>
+                    <span className="text-xs text-zinc-400">Select customer operator</span>
                   </div>
                   <div className="grid grid-cols-4 gap-2">
                     {[
@@ -2896,11 +2896,11 @@ export default function DashboardPage() {
               {/* Validation hint */}
               <p className="text-xs text-slate-500">
                 {rechargeCustomerNo.length < 10
-                  ? '10-digit mobile number din.'
+                  ? 'Enter a 10-digit mobile number.'
                   : !rechargeOperator
-                    ? 'Operator bachun.'
+                    ? 'Select an operator.'
                     : !rechargeAmount
-                      ? 'Amount deben.'
+                      ? 'Enter a valid amount.'
                       : 'Ready to recharge!'}
               </p>
 
