@@ -59,11 +59,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   </span>
                 </div>
               </Link>
-
-              <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                {t.devices.readOnlyBadge}
-              </span>
             </div>
 
             {/* Middle Search & Command Palette Bar */}
@@ -87,17 +82,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               </button>
             </div>
 
-            {/* Right Controls: Recharge Quick Action & Language Selector */}
+            {/* Right Controls: Language Selector, Live Status & Sign Out */}
             <div className="flex items-center gap-2.5">
-              <Link
-                href="/recharge"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-xs transition-all hover:shadow-indigo-500/20"
-                title={t.nav.recharge}
-              >
-                <Zap className="w-3.5 h-3.5 fill-white" />
-                <span>{t.nav.recharge}</span>
-              </Link>
-
               <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-800/80 p-1 rounded-lg border border-zinc-200/80 dark:border-zinc-700/60">
                 <Languages className="w-3.5 h-3.5 text-zinc-400 ml-1.5" />
                 <select

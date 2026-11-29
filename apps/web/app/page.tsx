@@ -1704,21 +1704,20 @@ export default function DashboardPage() {
 
             <div className="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs col-span-2 lg:col-span-1">
               <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                {t.dashboard.kpiWalletBalance}
+                Combined Balance
               </span>
               <p className="text-xl sm:text-2xl font-bold tracking-tight mt-1 text-zinc-900 dark:text-zinc-100 tabular-nums">
-                {portalStats.simplewallet.balancePaise !== null
-                  ? formatPaise(portalStats.simplewallet.balancePaise)
+                {portalStats.simplewallet.balancePaise !== null || portalStats.egpayment.balancePaise !== null
+                  ? formatPaise(
+                      (portalStats.simplewallet.balancePaise ?? 0) +
+                        (portalStats.egpayment.balancePaise ?? 0),
+                    )
                   : stats.walletBalancePaise
                   ? formatPaise(stats.walletBalancePaise)
                   : '—'}
               </p>
               <span className="text-[11px] text-zinc-500 mt-1 block">
-                {portalStats.simplewallet.updatedAt
-                  ? `Live synced ${formatKolkataDate(portalStats.simplewallet.updatedAt)}`
-                  : lastSyncTime
-                  ? `${t.common.lastSynced} ${formatKolkataDate(lastSyncTime)}`
-                  : t.common.neverSynced}
+                SimpleWallet + EG Payment
               </span>
             </div>
           </div>
@@ -1873,13 +1872,13 @@ export default function DashboardPage() {
                 <table className="w-full text-left text-xs">
                   <thead className="bg-zinc-50 dark:bg-zinc-950/60 border-b border-zinc-200 dark:border-zinc-800 text-zinc-500 font-medium">
                     <tr>
-                      <th className="py-3 px-4">{t.common.txnId}</th>
+                      <th className="py-3 px-4 hidden md:table-cell">{t.common.txnId}</th>
                       <th className="py-3 px-4">{t.common.portal}</th>
                       <th className="py-3 px-4">{t.common.service} / {t.common.operator}</th>
                       <th className="py-3 px-4">{t.common.customer}</th>
                       <th className="py-3 px-4">{t.common.status}</th>
                       <th className="py-3 px-4 text-right">{t.common.amount}</th>
-                      <th className="py-3 px-4 text-right">{t.common.discount}</th>
+                      <th className="py-3 px-4 text-right hidden lg:table-cell">{t.common.discount}</th>
                       <th className="py-3 px-4 text-right">{t.common.date}</th>
                       <th className="py-3 px-4 text-center">{t.common.actions}</th>
                     </tr>
@@ -1897,7 +1896,7 @@ export default function DashboardPage() {
                             isHighlighted ? 'animate-row-highlight bg-blue-50 dark:bg-blue-950/40' : ''
                           }`}
                         >
-                          <td className="py-3 px-4 font-mono font-medium text-zinc-900 dark:text-zinc-100">
+                          <td className="py-3 px-4 font-mono font-medium text-zinc-900 dark:text-zinc-100 hidden md:table-cell">
                             {item.txnId}
                           </td>
                           <td className="py-3 px-4">
@@ -1999,7 +1998,7 @@ export default function DashboardPage() {
                           <td className="py-3 px-4 text-right font-medium text-zinc-900 dark:text-zinc-100 tabular-nums">
                             {formatPaise(item.amountPaise)}
                           </td>
-                          <td className="py-3 px-4 text-right text-zinc-500 tabular-nums">
+                          <td className="py-3 px-4 text-right text-zinc-500 tabular-nums hidden lg:table-cell">
                             {formatPaise(item.discountPaise)}
                           </td>
                           <td className="py-3 px-4 text-right text-zinc-400 whitespace-nowrap tabular-nums">
@@ -2627,10 +2626,10 @@ export default function DashboardPage() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in zoom-in-95 duration-200"
         >
           {/* Two-panel modal container */}
-          <div className="w-full max-w-3xl flex rounded-2xl overflow-hidden shadow-2xl relative">
+          <div className="w-full max-w-3xl flex flex-col md:flex-row max-h-[92vh] overflow-y-auto md:overflow-hidden rounded-2xl shadow-2xl relative">
 
             {/* ───── LEFT PANEL (white) ───── */}
-            <div className="flex-1 bg-white p-7 space-y-5 overflow-y-auto max-h-[90vh]">
+            <div className="flex-1 bg-white p-5 sm:p-7 space-y-5 md:overflow-y-auto md:max-h-[90vh]">
 
               {/* Header */}
               <div className="flex items-start justify-between">
@@ -2830,7 +2829,7 @@ export default function DashboardPage() {
             </div>
 
             {/* ───── RIGHT PANEL (dark navy) ───── */}
-            <div className="w-72 shrink-0 bg-[#1a1f3a] text-white flex flex-col p-6 gap-5">
+            <div className="w-full md:w-72 shrink-0 bg-[#1a1f3a] text-white flex flex-col p-5 sm:p-6 gap-5">
 
               {/* Wallet Balance Banner */}
               <div className="bg-[#252b4a] rounded-2xl p-4">
