@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { decryptCustomerNo } from '@/lib/crypto';
+import { formatKolkataDate } from '@/lib/i18n';
 
 const DEFAULT_GATEWAY_URL = 'https://openwa-integration-service.vercel.app/api/send';
 
@@ -138,14 +139,31 @@ export function notifyMerchantWhatsApp(text: string): void {
   });
 }
 
+function formatOperatorDisplay(operator: string): string {
+  const upper = operator.trim().toUpperCase();
+  if (upper === 'JIO') return 'Jio';
+  if (upper === 'AIRTEL') return 'Airtel';
+  if (upper === 'VI' || upper === 'VODAFONE' || upper === 'IDEA') return 'Vi';
+  if (upper === 'BSNL') return 'BSNL';
+  return operator.trim();
+}
+
+export interface CustomerRechargeReceiptParams {
+  customerNoEnc: string;
+  tenantId: string;
+  operator: string;
+  amountPaise: number;
+  occurredAt?: Date;
+  shopName?: string;
+  shopPhone?: string;
+}
+
 /**
- * Sends a non-blocking WhatsApp confirmation/receipt to the customer's mobile number.
+ * Sends the Bengali recharge receipt WhatsApp message to the customer's mobile number.
  * Decrypts customerNoEnc safely in-memory and never logs plain phone numbers.
  */
-export function notifyCustomerWhatsApp(
-  customerNoEnc: string,
-  tenantId: string,
-  text: string,
+export function notifyCustomerWhatsAppReceipt(
+  params: CustomerRechargeReceiptParams,
 ): void {
   if (
     process.env.WHATSAPP_NOTIFY_ENABLED === 'false' ||
@@ -154,10 +172,10 @@ export function notifyCustomerWhatsApp(
     return;
   }
   const apiKey = process.env.OPENWA_API_KEY || process.env.WHATSAPP_API_KEY;
-  if (!apiKey || !customerNoEnc) return;
+  if (!apiKey || !params.customerNoEnc) return;
 
   try {
-    const full = decryptCustomerNo(customerNoEnc, tenantId);
+    const full = decryptCustomerNo(params.customerNoEnc, params.tenantId);
     let mobile = full;
     if (full.startsWith('{')) {
       const parsed = JSON.parse(full) as { customerNo?: string };
@@ -166,9 +184,38 @@ export function notifyCustomerWhatsApp(
     const digits = mobile.replace(/\D/g, '');
     if (!/^[6-9]\d{9}$/.test(digits)) return;
 
+    const amountRupees = Math.round(params.amountPaise / 100);
+    const dateStr = formatKolkataDate((params.occurredAt || new Date()).toISOString());
+    const operatorLabel = formatOperatorDisplay(params.operator);
+    const shopName = params.shopName || process.env.SHOP_NAME || 'Gazi Online';
+    const rawShopPhone =
+      params.shopPhone ||
+      process.env.SHOP_PHONE ||
+      process.env.WHATSAPP_NOTIFY_PHONE ||
+      process.env.WHATSAPP_NOTIFY_NUMBER ||
+      '';
+    const shopPhoneClean = rawShopPhone.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+
+    const lines = [
+      '🎉 রিচার্জ সম্পন্ন হয়েছে',
+      '',
+      '✅ আপনার মোবাইল রিচার্জ সফল হয়েছে।',
+      '',
+      `📱 নম্বর: ${digits}`,
+      `📶 অপারেটর: ${operatorLabel}`,
+      `💰 টাকা: ₹${amountRupees}`,
+      `📅 তারিখ: ${dateStr}`,
+      '',
+      'আমাদের দোকানে রিচার্জ করার জন্য আপনাকে অনেক ধন্যবাদ! 😊',
+      'আবার আসবেন।',
+      '',
+      `🏪 *${shopName}*`,
+      ...(shopPhoneClean ? [`📞 ${shopPhoneClean}`] : []),
+    ];
+
     void sendWhatsAppMessage({
       phone: digits,
-      text,
+      text: lines.join('\n'),
       apiKey,
     }).catch(() => {
       console.error('[WhatsApp Customer Notify] Failed to deliver customer receipt');
