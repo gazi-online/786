@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { decryptCustomerNo } from '@/lib/crypto';
 import { formatKolkataDate } from '@/lib/i18n';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 const DEFAULT_GATEWAY_URL =
   'https://openwa-whatsapp-ae5x.onrender.com/api/sessions/7f83e966-556b-447b-8694-9a2959968bc5/messages/send-text';
@@ -226,6 +227,7 @@ function formatOperatorDisplay(operator: string): string {
 }
 
 export interface CustomerRechargeReceiptParams {
+  orderId?: string;
   customerNoEnc: string;
   tenantId: string;
   operator: string;
@@ -290,13 +292,26 @@ export function notifyCustomerWhatsAppReceipt(
       ...(shopPhoneClean ? [`📞 ${shopPhoneClean}`] : []),
     ];
 
-    void sendWhatsAppMessage({
-      phone: digits,
-      text: lines.join('\n'),
-      apiKey,
-    }).catch(() => {
-      console.error('[WhatsApp Customer Notify] Failed to deliver customer receipt');
-    });
+    void (async () => {
+      try {
+        if (params.orderId) {
+          const dedupe = await checkRateLimit(
+            `wa:customer-receipt:${params.orderId}`,
+            1,
+            86400,
+          );
+          if (!dedupe.success) return;
+        }
+
+        await sendWhatsAppMessage({
+          phone: digits,
+          text: lines.join('\n'),
+          apiKey,
+        });
+      } catch {
+        console.error('[WhatsApp Customer Notify] Failed to deliver customer receipt');
+      }
+    })();
   } catch {
     // Ignore decryption errors silently without exposing PII
   }

@@ -104,6 +104,12 @@ export async function POST(req: NextRequest, context: RouteContext) {
         );
       }
 
+      const alreadySubmittedOrNotified =
+        Boolean(order.submittedAt) ||
+        order.status === 'submitted' ||
+        order.status === 'payment_submitted' ||
+        order.status === 'success';
+
       // Build update fields based on destination status
       const updateFields: {
         status: typeof nextStatus;
@@ -189,16 +195,19 @@ export async function POST(req: NextRequest, context: RouteContext) {
           `WalletSync: UPI QR ready for ${order.operator} ₹${order.amountPaise / 100}. Payable: ₹${cleanQrAmount} (${qrTimer || '10M'}). Scan on Dashboard.`,
         );
       } else if (nextStatus === 'submitted' || nextStatus === 'success') {
-        notifyMerchantWhatsApp(
-          `WalletSync: ${order.operator} ₹${order.amountPaise / 100} (••••${order.customerLast4}) recharge ${nextStatus.toUpperCase()}.`,
-        );
-        notifyCustomerWhatsAppReceipt({
-          customerNoEnc: order.customerNoEnc,
-          tenantId: device.tenantId,
-          operator: order.operator,
-          amountPaise: order.amountPaise,
-          occurredAt: now,
-        });
+        if (!alreadySubmittedOrNotified) {
+          notifyMerchantWhatsApp(
+            `WalletSync: ${order.operator} ₹${order.amountPaise / 100} (••••${order.customerLast4}) recharge ${nextStatus.toUpperCase()}.`,
+          );
+          notifyCustomerWhatsAppReceipt({
+            orderId: order.id,
+            customerNoEnc: order.customerNoEnc,
+            tenantId: device.tenantId,
+            operator: order.operator,
+            amountPaise: order.amountPaise,
+            occurredAt: now,
+          });
+        }
       } else if (nextStatus === 'failed' || nextStatus === 'needs_manual_action') {
         notifyMerchantWhatsApp(
           `WalletSync Alert: ${order.operator} ₹${order.amountPaise / 100} (••••${order.customerLast4}) -> ${nextStatus}. ${failureDetail || ''}`.trim(),

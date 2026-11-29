@@ -89,13 +89,19 @@ export async function POST(req: NextRequest, context: RouteContext) {
         );
       }
 
+      const alreadySubmittedOrNotified =
+        Boolean(order.submittedAt) ||
+        order.status === 'submitted' ||
+        order.status === 'payment_submitted' ||
+        order.status === 'success';
+
       const updateData: Record<string, unknown> = {
         status: toStatus,
         updatedAt: now,
       };
 
-      if (toStatus === 'submitted' || toStatus === 'payment_submitted') {
-        updateData.submittedAt = now;
+      if (toStatus === 'submitted' || toStatus === 'payment_submitted' || toStatus === 'success') {
+        updateData.submittedAt = order.submittedAt || now;
         updateData.claimExpiresAt = null;
       } else if (toStatus === 'needs_review' || toStatus === 'needs_manual_action' || toStatus === 'failed') {
         updateData.statusReason = detail?.reason || detail?.message || null;
@@ -141,16 +147,19 @@ export async function POST(req: NextRequest, context: RouteContext) {
       });
 
       if (toStatus === 'success' || toStatus === 'submitted') {
-        notifyMerchantWhatsApp(
-          `WalletSync: ${order.operator} ₹${order.amountPaise / 100} recharge ${toStatus.toUpperCase()}.${detail?.portalTxnRef ? ` Ref: ${detail.portalTxnRef}` : ''}`,
-        );
-        notifyCustomerWhatsAppReceipt({
-          customerNoEnc: order.customerNoEnc,
-          tenantId: device.tenantId,
-          operator: order.operator,
-          amountPaise: order.amountPaise,
-          occurredAt: now,
-        });
+        if (!alreadySubmittedOrNotified) {
+          notifyMerchantWhatsApp(
+            `WalletSync: ${order.operator} ₹${order.amountPaise / 100} recharge ${toStatus.toUpperCase()}.${detail?.portalTxnRef ? ` Ref: ${detail.portalTxnRef}` : ''}`,
+          );
+          notifyCustomerWhatsAppReceipt({
+            orderId: order.id,
+            customerNoEnc: order.customerNoEnc,
+            tenantId: device.tenantId,
+            operator: order.operator,
+            amountPaise: order.amountPaise,
+            occurredAt: now,
+          });
+        }
       } else if (toStatus === 'failed' || toStatus === 'needs_review') {
         notifyMerchantWhatsApp(
           `WalletSync Alert: ${order.operator} ₹${order.amountPaise / 100} status is ${toStatus}. ${detail?.reason || detail?.message || ''}`.trim(),
