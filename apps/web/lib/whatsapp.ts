@@ -144,6 +144,32 @@ export function notifyMerchantWhatsApp(text: string): void {
   });
 }
 
+/**
+ * Sends an exactly-once merchant WhatsApp notification for a successful recharge/transaction,
+ * deduplicated by orderId or txn key so ingest + status routes never double-notify.
+ */
+export function notifyMerchantSuccessWhatsApp(dedupeKey: string, text: string): void {
+  if (process.env.WHATSAPP_NOTIFY_ENABLED === 'false') return;
+  const notifyPhone =
+    process.env.WHATSAPP_NOTIFY_PHONE || process.env.WHATSAPP_NOTIFY_NUMBER;
+  const apiKey = process.env.OPENWA_API_KEY || process.env.WHATSAPP_API_KEY;
+  if (!notifyPhone || !apiKey) return;
+
+  void (async () => {
+    try {
+      const dedupe = await checkRateLimit(`wa:merchant-success:${dedupeKey}`, 1, 86400);
+      if (!dedupe.success) return;
+      await sendWhatsAppMessage({
+        phone: notifyPhone,
+        text,
+        apiKey,
+      });
+    } catch {
+      console.error('[WhatsApp Notify] Failed to deliver merchant success notification');
+    }
+  })();
+}
+
 function summarizeUserAgent(ua: string | null): string {
   if (!ua) return 'Unknown Device';
   const browser = ua.includes('Edg/')

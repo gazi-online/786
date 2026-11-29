@@ -7,7 +7,7 @@ import {
 } from '@walletsync/contract';
 import { verifyDeviceForRecharge } from '@/lib/recharge';
 import { broadcastSseEvent } from '@/lib/sse';
-import { notifyMerchantWhatsApp, notifyCustomerWhatsAppReceipt } from '@/lib/whatsapp';
+import { notifyMerchantWhatsApp, notifyMerchantSuccessWhatsApp, notifyCustomerWhatsAppReceipt } from '@/lib/whatsapp';
 import { recordCustomerReceiptStatus } from '@/lib/receipt-audit';
 import { eq, and } from 'drizzle-orm';
 
@@ -196,10 +196,18 @@ export async function POST(req: NextRequest, context: RouteContext) {
           `WalletSync: UPI QR ready for ${order.operator} ₹${order.amountPaise / 100}. Payable: ₹${cleanQrAmount} (${qrTimer || '10M'}). Scan on Dashboard.`,
         );
       } else if (nextStatus === 'submitted' || nextStatus === 'success') {
-        if (!alreadySubmittedOrNotified) {
+        if (nextStatus === 'success') {
+          notifyMerchantSuccessWhatsApp(
+            order.id,
+            `✅ রিচার্জ সফল হয়েছে: ${order.operator} ₹${order.amountPaise / 100} (••••${order.customerLast4}) — SUCCESS`,
+          );
+        } else if (!alreadySubmittedOrNotified) {
           notifyMerchantWhatsApp(
             `WalletSync: ${order.operator} ₹${order.amountPaise / 100} (••••${order.customerLast4}) recharge ${nextStatus.toUpperCase()}.`,
           );
+        }
+
+        if (!alreadySubmittedOrNotified) {
           notifyCustomerWhatsAppReceipt({
             orderId: order.id,
             customerNoEnc: order.customerNoEnc,

@@ -8,7 +8,7 @@ import {
 } from '@walletsync/contract';
 import { verifyDeviceForRecharge } from '@/lib/recharge';
 import { broadcastSseEvent } from '@/lib/sse';
-import { notifyMerchantWhatsApp, notifyCustomerWhatsAppReceipt } from '@/lib/whatsapp';
+import { notifyMerchantWhatsApp, notifyMerchantSuccessWhatsApp, notifyCustomerWhatsAppReceipt } from '@/lib/whatsapp';
 import { recordCustomerReceiptStatus } from '@/lib/receipt-audit';
 import { eq, and } from 'drizzle-orm';
 
@@ -148,10 +148,18 @@ export async function POST(req: NextRequest, context: RouteContext) {
       });
 
       if (toStatus === 'success' || toStatus === 'submitted') {
-        if (!alreadySubmittedOrNotified) {
+        if (toStatus === 'success') {
+          notifyMerchantSuccessWhatsApp(
+            order.id,
+            `✅ রিচার্জ সফল হয়েছে: ${order.operator} ₹${order.amountPaise / 100} (••••${order.customerLast4}) — SUCCESS.${detail?.portalTxnRef ? ` Ref: ${detail.portalTxnRef}` : ''}`,
+          );
+        } else if (!alreadySubmittedOrNotified) {
           notifyMerchantWhatsApp(
             `WalletSync: ${order.operator} ₹${order.amountPaise / 100} recharge ${toStatus.toUpperCase()}.${detail?.portalTxnRef ? ` Ref: ${detail.portalTxnRef}` : ''}`,
           );
+        }
+
+        if (!alreadySubmittedOrNotified) {
           notifyCustomerWhatsAppReceipt({
             orderId: order.id,
             customerNoEnc: order.customerNoEnc,

@@ -22,7 +22,7 @@ import {
 import { checkRateLimit } from '@/lib/rate-limit';
 import { broadcastSseEvent } from '@/lib/sse';
 import { reconcileTransactionWithRechargeOrder } from '@/lib/reconciliation';
-import { notifyMerchantWhatsApp, notifyCustomerWhatsAppReceipt } from '@/lib/whatsapp';
+import { notifyMerchantWhatsApp, notifyMerchantSuccessWhatsApp, notifyCustomerWhatsAppReceipt } from '@/lib/whatsapp';
 import { recordCustomerReceiptStatus } from '@/lib/receipt-audit';
 import {
   findMemoryDeviceByTokenHash,
@@ -184,6 +184,24 @@ export async function POST(req: NextRequest) {
     amountPaise: number;
     occurredAt: Date;
   }> = [];
+  const pendingMerchantSuccessAlerts: Array<{
+    dedupeKey: string;
+    source: string;
+    txnId: string;
+    customerNo: string;
+    serviceName: string;
+    amountPaise: number;
+    statusRaw: string;
+  }> = [];
+  const pendingMerchantFailureAlerts: Array<{
+    source: string;
+    txnId: string;
+    customerNo: string;
+    serviceName: string;
+    amountPaise: number;
+    status: string;
+    statusRaw: string;
+  }> = [];
 
   try {
     response = await withTenantContext(device.tenantId, async (tx: AppTransaction) => {
@@ -321,19 +339,44 @@ export async function POST(req: NextRequest) {
           if (
             existing.status !== 'success' &&
             resolvedStatus === 'success' &&
-            !reconcileResult.alreadySubmitted &&
             existing.occurredAt.getTime() >= recentCutoffMs
           ) {
-            pendingCustomerReceipts.push({
-              transactionId: existing.id,
-              orderId: reconcileResult.orderId,
+            pendingMerchantSuccessAlerts.push({
+              dedupeKey: reconcileResult.orderId || `txn:${existing.source}:${existing.txnId}`,
               source: existing.source,
               txnId: existing.txnId,
-              customerNoEnc: existing.customerNo,
-              customerLast4: existing.customerLast4,
-              operator: existing.serviceName,
+              customerNo: row.customerNo,
+              serviceName: existing.serviceName,
               amountPaise: existing.amountPaise,
-              occurredAt: existing.occurredAt,
+              statusRaw: row.statusRaw || 'Success',
+            });
+
+            if (!reconcileResult.alreadySubmitted) {
+              pendingCustomerReceipts.push({
+                transactionId: existing.id,
+                orderId: reconcileResult.orderId,
+                source: existing.source,
+                txnId: existing.txnId,
+                customerNoEnc: existing.customerNo,
+                customerLast4: existing.customerLast4,
+                operator: existing.serviceName,
+                amountPaise: existing.amountPaise,
+                occurredAt: existing.occurredAt,
+              });
+            }
+          } else if (
+            existing.status !== resolvedStatus &&
+            (resolvedStatus === 'failed' || resolvedStatus === 'refunded') &&
+            existing.occurredAt.getTime() >= recentCutoffMs
+          ) {
+            pendingMerchantFailureAlerts.push({
+              source: existing.source,
+              txnId: existing.txnId,
+              customerNo: row.customerNo,
+              serviceName: existing.serviceName,
+              amountPaise: existing.amountPaise,
+              status: resolvedStatus,
+              statusRaw: row.statusRaw || resolvedStatus,
             });
           }
         }
@@ -499,6 +542,35 @@ export async function POST(req: NextRequest) {
         `🔔 ${response.inserted}টি নতুন ট্রানজ্যাকশন সিঙ্ক হয়েছে (${portalLabel})।`,
       );
     }
+  }
+
+  for (const alert of pendingMerchantSuccessAlerts) {
+    const portalLabel = alert.source === 'egpayment' ? 'EG Payment' : 'SimpleWallet';
+    notifyMerchantSuccessWhatsApp(
+      alert.dedupeKey,
+      [
+        `✅ রিচার্জ সফল হয়েছে (${portalLabel})`,
+        `📱 নম্বর: ${alert.customerNo}`,
+        `📶 অপারেটর: ${alert.serviceName}`,
+        `💰 টাকা: ₹${Math.round(alert.amountPaise / 100)}`,
+        `📌 স্ট্যাটাস: ${alert.statusRaw}`,
+        `🆔 Txn: ${alert.txnId}`,
+      ].join('\n'),
+    );
+  }
+
+  for (const alert of pendingMerchantFailureAlerts) {
+    const portalLabel = alert.source === 'egpayment' ? 'EG Payment' : 'SimpleWallet';
+    notifyMerchantWhatsApp(
+      [
+        `⚠️ রিচার্জ ${alert.status.toUpperCase()} (${portalLabel})`,
+        `📱 নম্বর: ${alert.customerNo}`,
+        `📶 অপারেটর: ${alert.serviceName}`,
+        `💰 টাকা: ₹${Math.round(alert.amountPaise / 100)}`,
+        `📌 স্ট্যাটাস: ${alert.statusRaw}`,
+        `🆔 Txn: ${alert.txnId}`,
+      ].join('\n'),
+    );
   }
 
   for (const item of pendingCustomerReceipts) {
