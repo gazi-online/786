@@ -22,7 +22,8 @@ import {
 import { checkRateLimit } from '@/lib/rate-limit';
 import { broadcastSseEvent } from '@/lib/sse';
 import { reconcileTransactionWithRechargeOrder } from '@/lib/reconciliation';
-import { notifyMerchantWhatsApp } from '@/lib/whatsapp';
+import { notifyMerchantWhatsApp, notifyCustomerWhatsAppReceipt } from '@/lib/whatsapp';
+import { recordCustomerReceiptStatus } from '@/lib/receipt-audit';
 import {
   findMemoryDeviceByTokenHash,
   addMemoryTransactions,
@@ -172,6 +173,17 @@ export async function POST(req: NextRequest) {
 
   // 5. Execute upsert in DB if connected, or memory fallback
   let response: IngestResponse;
+  const pendingCustomerReceipts: Array<{
+    transactionId: string;
+    orderId?: string | undefined;
+    source: string;
+    txnId: string;
+    customerNoEnc: string;
+    customerLast4: string;
+    operator: string;
+    amountPaise: number;
+    occurredAt: Date;
+  }> = [];
 
   try {
     response = await withTenantContext(device.tenantId, async (tx: AppTransaction) => {
@@ -179,6 +191,7 @@ export async function POST(req: NextRequest) {
       let updated = 0;
       let unchanged = 0;
       const rejected: Array<{ txnId: string; reason: string }> = [];
+      const recentCutoffMs = Date.now() - 24 * 60 * 60 * 1000;
 
       for (const row of data.rows) {
         // Resolve status if 'unknown' but statusRaw contains identifiable keywords
@@ -245,7 +258,7 @@ export async function POST(req: NextRequest) {
           inserted++;
 
           if (insertedTxn?.id) {
-            await reconcileTransactionWithRechargeOrder(tx, device!.tenantId, {
+            const reconcileResult = await reconcileTransactionWithRechargeOrder(tx, device!.tenantId, {
               id: insertedTxn.id,
               source: row.source,
               customerNoHash,
@@ -253,6 +266,24 @@ export async function POST(req: NextRequest) {
               status: resolvedStatus,
               occurredAt: new Date(row.occurredAt),
             });
+
+            if (
+              resolvedStatus === 'success' &&
+              !reconcileResult.alreadySubmitted &&
+              new Date(row.occurredAt).getTime() >= recentCutoffMs
+            ) {
+              pendingCustomerReceipts.push({
+                transactionId: insertedTxn.id,
+                orderId: reconcileResult.orderId,
+                source: row.source,
+                txnId: row.txnId,
+                customerNoEnc: encryptedCustomerNo,
+                customerLast4,
+                operator: row.serviceName,
+                amountPaise: row.amountPaise,
+                occurredAt: new Date(row.occurredAt),
+              });
+            }
           }
         } else {
           if (!isValidStatusTransition(existing.status, resolvedStatus)) {
@@ -278,7 +309,7 @@ export async function POST(req: NextRequest) {
             unchanged++;
           }
 
-          await reconcileTransactionWithRechargeOrder(tx, device!.tenantId, {
+          const reconcileResult = await reconcileTransactionWithRechargeOrder(tx, device!.tenantId, {
             id: existing.id,
             source: existing.source,
             customerNoHash: existing.customerNoHash,
@@ -286,6 +317,25 @@ export async function POST(req: NextRequest) {
             status: resolvedStatus,
             occurredAt: existing.occurredAt,
           });
+
+          if (
+            existing.status !== 'success' &&
+            resolvedStatus === 'success' &&
+            !reconcileResult.alreadySubmitted &&
+            existing.occurredAt.getTime() >= recentCutoffMs
+          ) {
+            pendingCustomerReceipts.push({
+              transactionId: existing.id,
+              orderId: reconcileResult.orderId,
+              source: existing.source,
+              txnId: existing.txnId,
+              customerNoEnc: existing.customerNo,
+              customerLast4: existing.customerLast4,
+              operator: existing.serviceName,
+              amountPaise: existing.amountPaise,
+              occurredAt: existing.occurredAt,
+            });
+          }
         }
       }
 
@@ -449,6 +499,30 @@ export async function POST(req: NextRequest) {
         `🔔 ${response.inserted}টি নতুন ট্রানজ্যাকশন সিঙ্ক হয়েছে (${portalLabel})।`,
       );
     }
+  }
+
+  for (const item of pendingCustomerReceipts) {
+    notifyCustomerWhatsAppReceipt({
+      ...(item.orderId ? { orderId: item.orderId } : {}),
+      dedupeKey: `wa:customer-receipt:txn:${item.source}:${item.txnId}`,
+      customerNoEnc: item.customerNoEnc,
+      tenantId: device.tenantId,
+      operator: item.operator,
+      amountPaise: item.amountPaise,
+      occurredAt: item.occurredAt,
+      onDeliveryResult: (res) =>
+        recordCustomerReceiptStatus(device.tenantId, {
+          targetType: 'transaction',
+          targetId: item.transactionId,
+          transactionId: item.transactionId,
+          ...(item.orderId ? { orderId: item.orderId } : {}),
+          txnId: item.txnId,
+          customerLast4: item.customerLast4,
+          amountPaise: item.amountPaise,
+          source: item.source,
+          result: res,
+        }),
+    });
   }
 
   return NextResponse.json(response, { status: 200 });

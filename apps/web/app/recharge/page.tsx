@@ -46,6 +46,9 @@ interface RechargeOrder {
   matchedTransactionId?: string | null;
   submittedAt?: string | null;
   reconciledAt?: string | null;
+  receiptStatus?: 'sent' | 'failed' | null;
+  receiptError?: string | null;
+  receiptSentAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -1219,6 +1222,30 @@ export default function RechargePage() {
                             <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full font-semibold border border-emerald-500/20">
                               Reconciled ✓
                             </span>
+                          )}
+                          {(isSuccess || isSubmitted) && (
+                            order.receiptStatus === 'sent' ? (
+                              <span
+                                className="ml-1.5 text-[10px] font-mono text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-full font-semibold border border-emerald-500/20"
+                                title={`Customer WhatsApp receipt sent${order.receiptSentAt ? ` at ${formatKolkataDate(order.receiptSentAt)}` : ''}`}
+                              >
+                                SMS Sent ✓
+                              </span>
+                            ) : order.receiptStatus === 'failed' ? (
+                              <span
+                                className="ml-1.5 text-[10px] font-mono text-rose-700 dark:text-rose-300 bg-rose-500/10 px-2 py-0.5 rounded-full font-semibold border border-rose-500/20"
+                                title={order.receiptError || 'Customer WhatsApp delivery failed'}
+                              >
+                                SMS Failed
+                              </span>
+                            ) : (
+                              <span
+                                className="ml-1.5 text-[10px] font-mono text-zinc-500 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded-full font-medium"
+                                title="No customer receipt delivery log yet"
+                              >
+                                SMS —
+                              </span>
+                            )
                           )}
                         </td>
                       </tr>

@@ -6,6 +6,7 @@ import type { ApiTransaction, TransactionStatus, TransactionSource } from '@wall
 import { getMemoryTransactions } from '@/lib/memory-store';
 import { computeTenantScopedETag } from '@/lib/etag';
 import { getTenantSession } from '@/lib/auth';
+import { getReceiptStatusMap, type ReceiptStatusInfo } from '@/lib/receipt-audit';
 
 export async function GET(req: NextRequest) {
   const session = await getTenantSession(req);
@@ -52,12 +53,18 @@ export async function GET(req: NextRequest) {
       conditions.push(lt(transactions.occurredAt, new Date(cursor)));
     }
 
-    let formatted: ApiTransaction[] = [];
+    let formatted: Array<
+      ApiTransaction & {
+        receiptStatus?: 'sent' | 'failed' | null;
+        receiptError?: string | null;
+        receiptSentAt?: string | null;
+      }
+    > = [];
     const portalStats: Record<string, { balancePaise: number | null; commissionPaise: number | null; updatedAt: string }> = {};
 
     // Query PostgreSQL using withTenantContext so PostgreSQL RLS satisfies user_has_tenant_access
     try {
-      const { rows, recentSyncs } = await withTenantContext(session.tenant.id, async (tx) => {
+      const { rows, recentSyncs, receiptMap } = await withTenantContext(session.tenant.id, async (tx) => {
         const txRows = await tx
           .select()
           .from(transactions)
@@ -72,7 +79,9 @@ export async function GET(req: NextRequest) {
           .orderBy(desc(syncEvents.capturedAt))
           .limit(50);
 
-        return { rows: txRows, recentSyncs: syncs };
+        const rMap: Map<string, ReceiptStatusInfo> = await getReceiptStatusMap(tx, session.tenant.id);
+
+        return { rows: txRows, recentSyncs: syncs, receiptMap: rMap };
       });
 
       for (const s of recentSyncs) {
@@ -111,6 +120,7 @@ export async function GET(req: NextRequest) {
             status = 'pending';
           }
         }
+        const receiptInfo = receiptMap.get(r.id) || receiptMap.get(r.txnId);
         return {
           id: r.id,
           tenantId: r.tenantId,
@@ -130,6 +140,9 @@ export async function GET(req: NextRequest) {
           parserVersion: r.parserVersion,
           createdAt: r.createdAt.toISOString(),
           updatedAt: r.updatedAt.toISOString(),
+          receiptStatus: receiptInfo?.status ?? null,
+          receiptError: receiptInfo?.error ?? null,
+          receiptSentAt: receiptInfo?.sentAt ?? null,
         };
       });
     } catch {

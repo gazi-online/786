@@ -8,6 +8,7 @@ import {
 import { verifyDeviceForRecharge } from '@/lib/recharge';
 import { broadcastSseEvent } from '@/lib/sse';
 import { notifyMerchantWhatsApp, notifyCustomerWhatsAppReceipt } from '@/lib/whatsapp';
+import { recordCustomerReceiptStatus } from '@/lib/receipt-audit';
 import { eq, and } from 'drizzle-orm';
 
 const CORS_HEADERS = {
@@ -206,6 +207,16 @@ export async function POST(req: NextRequest, context: RouteContext) {
             operator: order.operator,
             amountPaise: order.amountPaise,
             occurredAt: now,
+            onDeliveryResult: (res) =>
+              recordCustomerReceiptStatus(device.tenantId, {
+                targetType: 'recharge_order',
+                targetId: order.id,
+                orderId: order.id,
+                customerLast4: order.customerLast4,
+                amountPaise: order.amountPaise,
+                source: order.source,
+                result: res,
+              }),
           });
         }
       } else if (nextStatus === 'failed' || nextStatus === 'needs_manual_action') {

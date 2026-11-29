@@ -21,6 +21,7 @@ import {
   findRecentDuplicateOrder,
 } from '@/lib/recharge';
 import { broadcastSseEvent } from '@/lib/sse';
+import { getReceiptStatusMap } from '@/lib/receipt-audit';
 import { eq, and, desc, sql } from 'drizzle-orm';
 
 export async function POST(req: NextRequest) {
@@ -413,23 +414,33 @@ export async function GET(req: NextRequest) {
         }
       }
 
-      const formatted = rows.map((r) => ({
-        id: r.id,
-        source: r.source,
-        service: r.service,
-        operator: r.operator,
-        customerNoMasked: `••••••${r.customerLast4}`,
-        customerLast4: r.customerLast4,
-        amountPaise: r.amountPaise,
-        status: r.status,
-        failureCode: r.failureCode,
-        failureDetail: r.failureDetail,
-        matchedTransactionId: r.matchedTransactionId,
-        submittedAt: r.submittedAt ? r.submittedAt.toISOString() : null,
-        reconciledAt: r.reconciledAt ? r.reconciledAt.toISOString() : null,
-        createdAt: r.createdAt.toISOString(),
-        updatedAt: r.updatedAt.toISOString(),
-      }));
+      const receiptMap = await getReceiptStatusMap(tx, session.tenant.id);
+
+      const formatted = rows.map((r) => {
+        const receiptInfo =
+          receiptMap.get(r.id) ||
+          (r.matchedTransactionId ? receiptMap.get(r.matchedTransactionId) : undefined);
+        return {
+          id: r.id,
+          source: r.source,
+          service: r.service,
+          operator: r.operator,
+          customerNoMasked: `••••••${r.customerLast4}`,
+          customerLast4: r.customerLast4,
+          amountPaise: r.amountPaise,
+          status: r.status,
+          failureCode: r.failureCode,
+          failureDetail: r.failureDetail,
+          matchedTransactionId: r.matchedTransactionId,
+          submittedAt: r.submittedAt ? r.submittedAt.toISOString() : null,
+          reconciledAt: r.reconciledAt ? r.reconciledAt.toISOString() : null,
+          createdAt: r.createdAt.toISOString(),
+          updatedAt: r.updatedAt.toISOString(),
+          receiptStatus: receiptInfo?.status ?? null,
+          receiptError: receiptInfo?.error ?? null,
+          receiptSentAt: receiptInfo?.sentAt ?? null,
+        };
+      });
 
       return NextResponse.json({ orders: formatted }, { status: 200 });
     });

@@ -8,6 +8,7 @@ export interface ReconciliationResult {
   matched: boolean;
   orderId?: string;
   orderStatus?: RechargeOrderStatus;
+  alreadySubmitted?: boolean;
 }
 
 /**
@@ -135,6 +136,7 @@ export async function reconcileTransactionWithRechargeOrder(
       matched: true,
       orderId: order.id,
       orderStatus: targetOrderStatus,
+      alreadySubmitted: order.status === 'submitted' || Boolean(order.submittedAt),
     };
   } catch {
     await tx.execute(sql`ROLLBACK TO SAVEPOINT sp_reconcile`).catch(() => {});

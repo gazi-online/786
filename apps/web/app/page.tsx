@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import Link from 'next/link';
@@ -90,7 +90,15 @@ function resolveDisplayStatus(item?: { status?: string; statusRaw?: string } | n
 
 export default function DashboardPage() {
   const { t } = useI18n();
-  const [transactions, setTransactions] = useState<ApiTransaction[]>([]);
+  const [transactions, setTransactions] = useState<
+    Array<
+      ApiTransaction & {
+        receiptStatus?: 'sent' | 'failed' | null;
+        receiptError?: string | null;
+        receiptSentAt?: string | null;
+      }
+    >
+  >([]);
   const [highlightedIds, setHighlightedIds] = useState<Set<string>>(new Set());
   const [revealedNumbers, setRevealedNumbers] = useState<Record<string, string>>({});
   const [selectedTxn, setSelectedTxn] = useState<ApiTransaction | null>(null);
@@ -1990,6 +1998,7 @@ export default function DashboardPage() {
                             {(() => {
                               const displayStatus = resolveDisplayStatus(item);
                               return (
+                                <>
                                 <span
                                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium ${
                                     displayStatus === 'success'
@@ -2017,6 +2026,31 @@ export default function DashboardPage() {
                                       : t.common.statusUnknown}
                                   </span>
                                 </span>
+                                  {displayStatus === 'success' && (
+                                    (item as ApiTransaction & { receiptStatus?: 'sent' | 'failed' | null; receiptError?: string | null; receiptSentAt?: string | null }).receiptStatus === 'sent' ? (
+                                      <span
+                                        className="ml-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20"
+                                        title={`Customer WhatsApp receipt sent${(item as { receiptSentAt?: string | null }).receiptSentAt ? ` at ${formatKolkataDate((item as { receiptSentAt?: string | null }).receiptSentAt!)}` : ''}`}
+                                      >
+                                        SMS Sent ✓
+                                      </span>
+                                    ) : (item as { receiptStatus?: 'sent' | 'failed' | null }).receiptStatus === 'failed' ? (
+                                      <span
+                                        className="ml-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20"
+                                        title={(item as { receiptError?: string | null }).receiptError || 'WhatsApp receipt delivery failed'}
+                                      >
+                                        SMS Failed
+                                      </span>
+                                    ) : (
+                                      <span
+                                        className="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400"
+                                        title="No customer receipt delivery log yet"
+                                      >
+                                        SMS —
+                                      </span>
+                                    )
+                                  )}
+                                </>
                               );
                             })()}
                           </td>

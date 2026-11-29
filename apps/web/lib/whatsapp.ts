@@ -228,6 +228,7 @@ function formatOperatorDisplay(operator: string): string {
 
 export interface CustomerRechargeReceiptParams {
   orderId?: string;
+  dedupeKey?: string;
   customerNoEnc: string;
   tenantId: string;
   operator: string;
@@ -235,6 +236,7 @@ export interface CustomerRechargeReceiptParams {
   occurredAt?: Date;
   shopName?: string;
   shopPhone?: string;
+  onDeliveryResult?: (result: SendWhatsAppResult) => void | Promise<void>;
 }
 
 /**
@@ -294,22 +296,35 @@ export function notifyCustomerWhatsAppReceipt(
 
     void (async () => {
       try {
-        if (params.orderId) {
-          const dedupe = await checkRateLimit(
-            `wa:customer-receipt:${params.orderId}`,
-            1,
-            86400,
-          );
+        const dedupeKey =
+          params.dedupeKey ||
+          (params.orderId ? `wa:customer-receipt:${params.orderId}` : undefined);
+        if (dedupeKey) {
+          const dedupe = await checkRateLimit(dedupeKey, 1, 86400);
           if (!dedupe.success) return;
         }
 
-        await sendWhatsAppMessage({
+        const result = await sendWhatsAppMessage({
           phone: digits,
           text: lines.join('\n'),
           apiKey,
         });
-      } catch {
+        if (!result.ok) {
+          console.error('[WhatsApp Customer Notify] Failed to deliver customer receipt:', result.error);
+        }
+        if (params.onDeliveryResult) {
+          await Promise.resolve(params.onDeliveryResult(result)).catch(() => {});
+        }
+      } catch (err) {
         console.error('[WhatsApp Customer Notify] Failed to deliver customer receipt');
+        if (params.onDeliveryResult) {
+          await Promise.resolve(
+            params.onDeliveryResult({
+              ok: false,
+              error: err instanceof Error ? err.message : 'Unexpected delivery error',
+            }),
+          ).catch(() => {});
+        }
       }
     })();
   } catch {
