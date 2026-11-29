@@ -24,7 +24,7 @@ export async function GET() {
     {
       ok: true,
       service: 'WalletSync OpenWA Webhook',
-      configured: Boolean(process.env.OPENWA_API_KEY),
+      configured: Boolean(process.env.OPENWA_API_KEY || process.env.WHATSAPP_API_KEY),
     },
     { status: 200 },
   );

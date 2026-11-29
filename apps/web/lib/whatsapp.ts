@@ -56,9 +56,13 @@ export function verifyOpenWASignature(
 export async function sendWhatsAppMessage(
   params: SendWhatsAppParams,
 ): Promise<SendWhatsAppResult> {
-  const apiKey = params.apiKey || process.env.OPENWA_API_KEY;
+  const apiKey =
+    params.apiKey || process.env.OPENWA_API_KEY || process.env.WHATSAPP_API_KEY;
   const gatewayUrl =
-    params.gatewayUrl || process.env.OPENWA_GATEWAY_URL || DEFAULT_GATEWAY_URL;
+    params.gatewayUrl ||
+    process.env.OPENWA_GATEWAY_URL ||
+    process.env.WHATSAPP_API_URL ||
+    DEFAULT_GATEWAY_URL;
 
   if (!apiKey) {
     return {
@@ -115,11 +119,13 @@ export async function sendWhatsAppMessage(
 }
 
 /**
- * Sends a non-blocking merchant notification to the configured WHATSAPP_NOTIFY_PHONE.
+ * Sends a non-blocking merchant notification to the configured WHATSAPP_NOTIFY_PHONE / WHATSAPP_NOTIFY_NUMBER.
  */
 export function notifyMerchantWhatsApp(text: string): void {
-  const notifyPhone = process.env.WHATSAPP_NOTIFY_PHONE;
-  const apiKey = process.env.OPENWA_API_KEY;
+  if (process.env.WHATSAPP_NOTIFY_ENABLED === 'false') return;
+  const notifyPhone =
+    process.env.WHATSAPP_NOTIFY_PHONE || process.env.WHATSAPP_NOTIFY_NUMBER;
+  const apiKey = process.env.OPENWA_API_KEY || process.env.WHATSAPP_API_KEY;
   if (!notifyPhone || !apiKey) return;
 
   void sendWhatsAppMessage({

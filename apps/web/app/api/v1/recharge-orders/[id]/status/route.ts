@@ -7,6 +7,7 @@ import {
 } from '@walletsync/contract';
 import { verifyDeviceForRecharge } from '@/lib/recharge';
 import { broadcastSseEvent } from '@/lib/sse';
+import { notifyMerchantWhatsApp } from '@/lib/whatsapp';
 import { eq, and } from 'drizzle-orm';
 
 const CORS_HEADERS = {
@@ -183,6 +184,18 @@ export async function POST(req: NextRequest, context: RouteContext) {
           qrAmount: cleanQrAmount,
           qrTimer: qrTimer || null,
         });
+
+        notifyMerchantWhatsApp(
+          `WalletSync: UPI QR ready for ${order.operator} ₹${order.amountPaise / 100}. Payable: ₹${cleanQrAmount} (${qrTimer || '10M'}). Scan on Dashboard.`,
+        );
+      } else if (nextStatus === 'submitted' || nextStatus === 'success') {
+        notifyMerchantWhatsApp(
+          `WalletSync: ${order.operator} ₹${order.amountPaise / 100} (••••${order.customerLast4}) recharge ${nextStatus.toUpperCase()}.`,
+        );
+      } else if (nextStatus === 'failed' || nextStatus === 'needs_manual_action') {
+        notifyMerchantWhatsApp(
+          `WalletSync Alert: ${order.operator} ₹${order.amountPaise / 100} (••••${order.customerLast4}) -> ${nextStatus}. ${failureDetail || ''}`.trim(),
+        );
       }
 
       return NextResponse.json(
