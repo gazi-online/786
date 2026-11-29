@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import Link from 'next/link';
@@ -2610,391 +2610,321 @@ export default function DashboardPage() {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-in fade-in zoom-in-95 duration-200"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in zoom-in-95 duration-200"
         >
-          <div
-            className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 shadow-2xl relative text-zinc-900 dark:text-zinc-100 space-y-4"
-          >
-            {/* Modal Header */}
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-indigo-500/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold">
-                  <Zap className="w-5 h-5 fill-current" />
-                </div>
+          {/* Two-panel modal container */}
+          <div className="w-full max-w-3xl flex rounded-2xl overflow-hidden shadow-2xl relative">
+
+            {/* ───── LEFT PANEL (white) ───── */}
+            <div className="flex-1 bg-white p-7 space-y-5 overflow-y-auto max-h-[90vh]">
+
+              {/* Header */}
+              <div className="flex items-start justify-between">
                 <div>
-                  <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-50">
-                    New Retailer Recharge
-                  </h3>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    Automate prepaid mobile recharge via connected POS terminal
-                  </p>
+                  <h3 className="text-xl font-bold text-zinc-900 tracking-tight">New Retailer Recharge</h3>
+                  <p className="text-sm text-zinc-500 mt-0.5">Prepaid mobile · {rechargeCircle} circle</p>
                 </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowRechargeModal(false)}
-                className="text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 p-1 rounded-lg transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleRechargeSubmit} className="space-y-4">
-              {/* Portal Selection */}
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                  Recharge Portal:
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRechargePortal('simplewallet');
-                      if (rechargeCustomerNo.length === 10 && !telecomLookupData) {
-                        queryLiveOperatorFromPortal(rechargeCustomerNo, 'egpayment');
-                      }
-                    }}
-                    className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-all ${
-                      rechargePortal === 'simplewallet'
-                        ? 'border-indigo-600 bg-indigo-50/60 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                        : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300'
-                    }`}
-                  >
-                    <span>SimpleWallet</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRechargePortal('egpayment');
-                      if (rechargeCustomerNo.length === 10) {
-                        queryLiveOperatorFromPortal(rechargeCustomerNo, 'egpayment');
-                      }
-                    }}
-                    className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-all ${
-                      rechargePortal === 'egpayment'
-                        ? 'border-indigo-600 bg-indigo-50/60 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                        : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300'
-                    }`}
-                  >
-                    <span>EG Payment</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Portal URL & Login Sentinel */}
-              {rechargePortal === 'simplewallet' && (
-                <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800 text-xs space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400">Target Portal Link:</span>
-                    <a
-                      href="https://simplewallet.in/web/MobileRecharge.aspx?mID=822&PID=821"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline font-mono inline-flex items-center gap-1"
-                    >
-                      <span>MobileRecharge.aspx</span>
-                      <ArrowUpRight className="w-3 h-3" />
-                    </a>
-                  </div>
-                  {deviceHeartbeat.portalLoggedIn === false && (
-                    <div className="pt-1 text-rose-600 dark:text-rose-400 text-[11px] font-semibold flex items-center gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                      <span>Official portal is not logged in! Please log into SimpleWallet before dispatching.</span>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {rechargePortal === 'egpayment' && (
-                <div className="p-3 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 text-xs space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400">Target Portal Link:</span>
-                    <a
-                      href="https://egpayment.com/users/recharge/Prepaid"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] text-amber-600 dark:text-amber-400 hover:underline font-mono inline-flex items-center gap-1"
-                    >
-                      <span>recharge/Prepaid</span>
-                      <ArrowUpRight className="w-3 h-3" />
-                    </a>
-                  </div>
-                  <div className="pt-1 flex items-center justify-between text-[11px]">
-                    <span className="text-zinc-500 dark:text-zinc-400">Target Circle:</span>
-                    <span className="font-semibold text-zinc-800 dark:text-zinc-200">{rechargeCircle}</span>
-                  </div>
-                </div>
-              )}
-
-              {/* Operator Selection */}
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                  Mobile Operator:
-                </label>
-                <div className="grid grid-cols-4 gap-2">
-                  {[
-                    { id: 'AIRTEL', name: 'Airtel' },
-                    { id: 'JIO', name: 'Jio' },
-                    { id: 'VI', name: 'Vi' },
-                    { id: 'BSNL', name: 'BSNL' },
-                  ].map((op) => (
-                    <button
-                      key={op.id}
-                      type="button"
-                      onClick={() => {
-                        setRechargeOperator(op.id);
-                        setIsMerchantOverridden(true);
-                      }}
-                      className={`p-2 rounded-xl border text-xs font-semibold text-center cursor-pointer transition-all ${
-                        rechargeOperator === op.id
-                          ? 'border-indigo-600 bg-indigo-50/60 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                          : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300'
-                      }`}
-                    >
-                      {op.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Customer Mobile Number */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Customer Mobile Number (10 Digits):
-                  </label>
-                  <span
-                    className={`text-[10px] font-mono font-bold ${
-                      rechargeCustomerNo.length === 10
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-zinc-400'
-                    }`}
-                  >
-                    {rechargeCustomerNo.length}/10 digits
-                  </span>
-                </div>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-zinc-400">
-                    +91
-                  </span>
-                  <input
-                    type="tel"
-                    maxLength={10}
-                    value={rechargeCustomerNo}
-                    onChange={(e) => handleRechargeCustomerNoChange(e.target.value)}
-                    placeholder="10-digit mobile number"
-                    className="w-full pl-12 pr-10 py-2.5 text-sm font-mono tracking-wider rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    required
-                  />
-                  {isFetchingTelecom && (
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                      <RefreshCw className="w-4 h-4 text-indigo-600 dark:text-indigo-400 animate-spin" />
-                    </div>
-                  )}
-                </div>
-
-                {/* Loading Progress Bar for Telecom Live Portal Lookup */}
-                {isFetchingTelecom && (
-                  <div className="mt-2.5 p-3 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 shadow-sm space-y-2 animate-in fade-in zoom-in-95 duration-200">
-                    <div className="flex items-center justify-between text-xs font-bold text-indigo-950 dark:text-indigo-200">
-                      <span className="flex items-center gap-2">
-                        <span className="relative flex h-2.5 w-2.5">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
-                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-indigo-600 dark:bg-indigo-400"></span>
-                        </span>
-                        Fetching Live Operator & Circle...
-                      </span>
-                      <span className="text-[11px] font-mono text-indigo-600 dark:text-indigo-400 font-semibold flex items-center gap-1">
-                        <RefreshCw className="w-3 h-3 animate-spin" />
-                        Syncing Portal...
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400 flex items-center justify-between">
-                      <span>Official Portal Telemetry</span>
-                      <span className="font-mono text-[10px] text-indigo-600 dark:text-indigo-400">Connecting background tab...</span>
-                    </div>
-                    {/* Animated High-Tech Laser Shimmer Bar */}
-                    <div className="h-2 w-full bg-zinc-200/80 dark:bg-zinc-800 rounded-full overflow-hidden relative">
-                      <div className="h-full bg-gradient-to-r from-blue-600 via-indigo-500 via-violet-500 to-emerald-500 rounded-full w-full animate-pulse" />
-                    </div>
-                  </div>
-                )}
-
-                {/* Auto-Fetched Telecom Card */}
-                {telecomLookupData && !isFetchingTelecom && (
-                  <div className="mt-2.5 p-3 rounded-2xl bg-gradient-to-br from-zinc-50 to-indigo-50/40 dark:from-zinc-900/90 dark:to-indigo-950/20 border border-indigo-200/80 dark:border-indigo-800/60 shadow-xs space-y-2">
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="px-2.5 py-1 rounded-lg text-xs font-black tracking-wide text-white shadow-xs transition-colors"
-                          style={{
-                            backgroundColor:
-                              (OPERATOR_METADATA[rechargeOperator as keyof typeof OPERATOR_METADATA] || OPERATOR_METADATA.AIRTEL).brandColor,
-                          }}
-                        >
-                          {(OPERATOR_METADATA[rechargeOperator as keyof typeof OPERATOR_METADATA] || OPERATOR_METADATA.AIRTEL).name}
-                        </span>
-                        <span className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-200/70 dark:bg-zinc-800 text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-                          <MapPin className="w-3 h-3 text-rose-500" />
-                          {rechargeCircle}
-                        </span>
-                        {isMerchantOverridden ? (
-                          <span className="px-2 py-0.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-[10px] font-bold flex items-center gap-1">
-                            <CheckCircle2 className="w-3 h-3 text-amber-500" />
-                            Merchant Choice Enforced
-                          </span>
-                        ) : telecomLookupData?.isLivePortal ? (
-                          <span className="px-2 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-bold flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                            Official Portal Live
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded-lg bg-zinc-500/10 text-zinc-600 dark:text-zinc-400 border border-zinc-500/20 text-[10px] font-bold flex items-center gap-1">
-                            <ShieldCheck className="w-3 h-3" />
-                            Auto-Detected
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => queryLiveOperatorFromPortal(rechargeCustomerNo, rechargePortal)}
-                          title="Re-query official portal live"
-                          className="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
-                        >
-                          <RefreshCw className="w-3 h-3" />
-                          <span>Re-fetch</span>
-                        </button>
-                        <select
-                          value={rechargeCircle}
-                          onChange={(e) => {
-                            setRechargeCircle(e.target.value);
-                            setIsMerchantOverridden(true);
-                          }}
-                          className="text-xs font-semibold py-1 px-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 cursor-pointer focus:ring-2 focus:ring-indigo-500"
-                        >
-                          {INDIAN_CIRCLES.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Recharge Amount */}
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                  Amount (₹):
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-zinc-400">
-                    ₹
-                  </span>
-                  <input
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={rechargeAmount}
-                    onChange={(e) => setRechargeAmount(e.target.value)}
-                    placeholder="299"
-                    className="w-full pl-8 pr-4 py-2.5 text-sm font-semibold rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    required
-                  />
-                </div>
-                {/* Popular Plan Chips */}
-                <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-                  <span className="text-[10px] text-zinc-400 mr-1">Popular:</span>
-                  {['19', '199', '299', '666', '799'].map((amt) => (
-                    <button
-                      key={amt}
-                      type="button"
-                      onClick={() => setRechargeAmount(amt)}
-                      className="px-2 py-0.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[11px] font-mono text-zinc-700 dark:text-zinc-300 cursor-pointer transition-colors"
-                    >
-                      ₹{amt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Duplicate Order Confirmation Warning (409 Guard) */}
-              {rechargeDuplicateWarning && (
-                <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-800 dark:text-amber-300 text-xs space-y-2">
-                  <div className="flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">Duplicate Recharge Warning</p>
-                      <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">
-                        An identical order for this number and amount was created within the last 10 minutes. Please confirm to prevent unintended duplicate charges.
-                      </p>
-                    </div>
-                  </div>
-                  <label className="flex items-center gap-2 pt-1 font-semibold cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={confirmDuplicate}
-                      onChange={(e) => setConfirmDuplicate(e.target.checked)}
-                      className="rounded border-amber-400 text-indigo-600 focus:ring-indigo-500 w-4 h-4 cursor-pointer"
-                    />
-                    <span>I confirm this is an intentional duplicate recharge</span>
-                  </label>
-                </div>
-              )}
-
-              {/* Error Banner */}
-              {rechargeError && !rechargeDuplicateWarning && (
-                <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 text-xs flex items-center gap-2">
-                  <XCircle className="w-4 h-4 shrink-0" />
-                  <span>{rechargeError}</span>
-                </div>
-              )}
-
-              {/* Success Banner */}
-              {rechargeSuccess && (
-                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>{rechargeSuccess}</span>
-                </div>
-              )}
-
-              {/* Footer Actions */}
-              <div className="flex items-center justify-end gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowRechargeModal(false)}
-                  className="px-4 py-2 text-xs font-medium rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                  className="text-zinc-400 hover:text-zinc-700 p-1 rounded-lg transition-colors cursor-pointer"
                 >
-                  Cancel
+                  <X className="w-5 h-5" />
                 </button>
+              </div>
+
+              {/* Portal Switcher Tabs */}
+              <div className="flex rounded-xl border border-zinc-200 overflow-hidden">
+                {(['simplewallet', 'egpayment'] as const).map((portal) => (
+                  <button
+                    key={portal}
+                    type="button"
+                    onClick={() => {
+                      setRechargePortal(portal);
+                      if (rechargeCustomerNo.length === 10) {
+                        queryLiveOperatorFromPortal(rechargeCustomerNo, portal);
+                      }
+                    }}
+                    className={`flex-1 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
+                      rechargePortal === portal
+                        ? 'text-indigo-600 border-b-2 border-indigo-600 bg-white'
+                        : 'text-zinc-500 bg-zinc-50 hover:bg-zinc-100'
+                    }`}
+                  >
+                    {portal === 'simplewallet' ? 'SimpleWallet' : 'EG Payment'}
+                  </button>
+                ))}
+              </div>
+
+              <form id="recharge-form-left" onSubmit={handleRechargeSubmit} className="space-y-5">
+                {/* Customer Mobile Number */}
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-sm font-semibold text-zinc-700">Customer mobile number</label>
+                    <span className={`text-xs font-mono font-semibold ${rechargeCustomerNo.length === 10 ? 'text-emerald-600' : 'text-zinc-400'}`}>
+                      {rechargeCustomerNo.length}/10
+                    </span>
+                  </div>
+                  <div className="flex items-center rounded-xl border-2 border-indigo-500 bg-white px-4 py-3 gap-3">
+                    <span className="text-sm font-semibold text-zinc-500 shrink-0">+91</span>
+                    <input
+                      type="tel"
+                      maxLength={10}
+                      value={rechargeCustomerNo}
+                      onChange={(e) => handleRechargeCustomerNoChange(e.target.value)}
+                      placeholder="98765 43210"
+                      className="flex-1 text-2xl font-semibold tracking-widest text-zinc-900 focus:outline-none placeholder:text-zinc-300"
+                      autoFocus
+                    />
+                    {isFetchingTelecom && <RefreshCw className="w-4 h-4 text-indigo-500 animate-spin shrink-0" />}
+                  </div>
+
+                  {/* Recent Contacts */}
+                  {deduplicatedTxns.length > 0 && (
+                    <div className="flex items-center gap-2 mt-2 flex-wrap">
+                      <span className="text-xs text-zinc-400 font-medium">Recent:</span>
+                      {deduplicatedTxns
+                        .slice(0, 3)
+                        .map((t) => (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => {
+                              const last4 = t.customerLast4;
+                              setRechargeCustomerNo(last4.padStart(10, '0'));
+                              const op = t.operatorRef?.toUpperCase().includes('JIO') ? 'JIO'
+                                : t.operatorRef?.toUpperCase().includes('AIRTEL') ? 'AIRTEL'
+                                : t.operatorRef?.toUpperCase().includes('VI') ? 'VI'
+                                : t.operatorRef?.toUpperCase().includes('BSNL') ? 'BSNL'
+                                : '';
+                              if (op) { setRechargeOperator(op); setIsMerchantOverridden(true); }
+                            }}
+                            className="px-3 py-1 rounded-full border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-xs font-mono text-zinc-700 cursor-pointer transition-colors"
+                          >
+                            {t.customerNoMasked} · {t.operatorRef}
+                          </button>
+                        ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Operator Selection */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-semibold text-zinc-700">Operator</span>
+                    <span className="text-xs text-zinc-400">Customer-er operator bachun</span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2">
+                    {[
+                      { id: 'AIRTEL', name: 'Airtel' },
+                      { id: 'JIO', name: 'Jio' },
+                      { id: 'VI', name: 'Vi' },
+                      { id: 'BSNL', name: 'BSNL' },
+                    ].map((op) => (
+                      <button
+                        key={op.id}
+                        type="button"
+                        onClick={() => { setRechargeOperator(op.id); setIsMerchantOverridden(true); }}
+                        className={`py-2.5 rounded-xl border text-sm font-semibold text-center cursor-pointer transition-all ${
+                          rechargeOperator === op.id
+                            ? 'border-indigo-600 bg-indigo-50 text-indigo-700 shadow-sm'
+                            : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50'
+                        }`}
+                      >
+                        {op.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Amount */}
+                <div>
+                  <label className="block text-sm font-semibold text-zinc-700 mb-1.5">Amount</label>
+                  <div className="flex items-center rounded-xl border border-zinc-300 bg-white px-4 py-3 gap-2">
+                    <span className="text-xl text-zinc-500 font-semibold">₹</span>
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={rechargeAmount}
+                      onChange={(e) => setRechargeAmount(e.target.value)}
+                      placeholder="0"
+                      className="flex-1 text-xl font-semibold text-zinc-900 focus:outline-none placeholder:text-zinc-300"
+                    />
+                  </div>
+                  {/* Quick Amount Chips */}
+                  <div className="flex items-center gap-2 mt-2 flex-wrap">
+                    {['19', '199', '299', '666', '799'].map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => setRechargeAmount(amt)}
+                        className={`px-3.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
+                          rechargeAmount === amt
+                            ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
+                            : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:bg-zinc-50'
+                        }`}
+                      >
+                        ₹{amt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Duplicate Warning */}
+                {rechargeDuplicateWarning && (
+                  <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs space-y-2">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-semibold">Duplicate Recharge Warning</p>
+                        <p className="text-[11px] text-amber-700 mt-0.5">An identical order was placed within 10 minutes. Confirm to proceed.</p>
+                      </div>
+                    </div>
+                    <label className="flex items-center gap-2 font-semibold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={confirmDuplicate}
+                        onChange={(e) => setConfirmDuplicate(e.target.checked)}
+                        className="rounded border-amber-400 text-indigo-600 focus:ring-indigo-500 w-4 h-4 cursor-pointer"
+                      />
+                      <span>I confirm this is intentional</span>
+                    </label>
+                  </div>
+                )}
+
+                {/* Error Banner */}
+                {rechargeError && !rechargeDuplicateWarning && (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs flex items-center gap-2">
+                    <XCircle className="w-4 h-4 shrink-0" />
+                    <span>{rechargeError}</span>
+                  </div>
+                )}
+
+                {/* Success Banner */}
+                {rechargeSuccess && (
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 text-xs flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>{rechargeSuccess}</span>
+                  </div>
+                )}
+              </form>
+            </div>
+
+            {/* ───── RIGHT PANEL (dark navy) ───── */}
+            <div className="w-72 shrink-0 bg-[#1a1f3a] text-white flex flex-col p-6 gap-5">
+
+              {/* Wallet Balance Banner */}
+              <div className="bg-[#252b4a] rounded-2xl p-4">
+                <p className="text-xs text-slate-400 mb-1">
+                  Wallet balance · {rechargePortal === 'egpayment' ? 'EG Payment' : 'SimpleWallet'}
+                  {process.env.NODE_ENV !== 'production' && ' (demo)'}
+                </p>
+                <p className="text-3xl font-bold text-white tracking-tight">
+                  {portalStats[rechargePortal].balancePaise !== null
+                    ? `₹${(portalStats[rechargePortal].balancePaise! / 100).toLocaleString('en-IN')}`
+                    : '—'}
+                </p>
+              </div>
+
+              {/* Summary Card */}
+              <div className="flex-1 space-y-1">
+                <h4 className="text-base font-bold text-white mb-3">Summary</h4>
+                {[
+                  {
+                    label: 'Number',
+                    value: rechargeCustomerNo.length === 10
+                      ? `+91 ${rechargeCustomerNo.slice(0,5)} ${rechargeCustomerNo.slice(5)}`
+                      : '—',
+                    bold: true,
+                  },
+                  {
+                    label: 'Operator',
+                    value: rechargeOperator
+                      ? (rechargeOperator === 'JIO' ? 'Jio' : rechargeOperator === 'AIRTEL' ? 'Airtel' : rechargeOperator === 'VI' ? 'Vi' : 'BSNL')
+                      : '—',
+                    bold: true,
+                  },
+                  {
+                    label: 'Portal',
+                    value: rechargePortal === 'egpayment' ? 'EG Payment' : 'SimpleWallet',
+                    bold: true,
+                  },
+                  {
+                    label: 'Amount',
+                    value: rechargeAmount ? `₹${parseFloat(rechargeAmount).toLocaleString('en-IN')}` : '₹0',
+                    bold: false,
+                  },
+                ].map((row) => (
+                  <div key={row.label} className="flex items-center justify-between py-2 border-b border-white/5">
+                    <span className="text-sm text-slate-400">{row.label}</span>
+                    <span className={`text-sm ${row.bold && (row.value !== '—' && row.value !== '₹0') ? 'text-white font-semibold' : 'text-slate-400'}`}>
+                      {row.value}
+                    </span>
+                  </div>
+                ))}
+                {/* Balance after */}
+                <div className="flex items-center justify-between py-2">
+                  <span className="text-sm text-slate-400">Balance after</span>
+                  <span className="text-sm text-white font-semibold">
+                    {portalStats[rechargePortal].balancePaise !== null && rechargeAmount
+                      ? `₹${((portalStats[rechargePortal].balancePaise! / 100) - parseFloat(rechargeAmount || '0')).toLocaleString('en-IN')}`
+                      : portalStats[rechargePortal].balancePaise !== null
+                        ? `₹${(portalStats[rechargePortal].balancePaise! / 100).toLocaleString('en-IN')}`
+                        : '—'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Validation hint */}
+              <p className="text-xs text-slate-500">
+                {rechargeCustomerNo.length < 10
+                  ? '10-digit mobile number din.'
+                  : !rechargeOperator
+                    ? 'Operator bachun.'
+                    : !rechargeAmount
+                      ? 'Amount deben.'
+                      : 'Ready to recharge!'}
+              </p>
+
+              {/* Action Buttons */}
+              <div className="space-y-2">
                 <button
-                  type="submit"
+                  type="submit" form="recharge-form-left"
                   disabled={
                     isSubmittingRecharge ||
                     rechargeCustomerNo.length !== 10 ||
                     !rechargeAmount ||
+                    !rechargeOperator ||
                     (rechargeDuplicateWarning && !confirmDuplicate)
                   }
-                  className="px-4 py-2 text-xs font-bold rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-50 text-white shadow-md shadow-indigo-600/20 transition-all flex items-center gap-2 cursor-pointer"
+                  className="w-full py-3 rounded-2xl bg-[#2d3561] hover:bg-[#3a4480] disabled:opacity-40 text-white font-semibold text-sm transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:cursor-not-allowed"
                 >
                   {isSubmittingRecharge ? (
-                    <>
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Submitting...</span>
-                    </>
+                    <><RefreshCw className="w-4 h-4 animate-spin" /><span>Submitting...</span></>
                   ) : (
-                    <>
-                      <Zap className="w-3.5 h-3.5 fill-current" />
-                      <span>Dispatch Recharge</span>
-                    </>
+                    <span>Review recharge</span>
                   )}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRechargeCustomerNo('');
+                    setRechargeAmount('');
+                    setRechargeOperator('');
+                    setRechargeError(null);
+                    setRechargeSuccess(null);
+                    setRechargeDuplicateWarning(false);
+                    setConfirmDuplicate(false);
+                    setTelecomLookupData(null);
+                    setIsMerchantOverridden(false);
+                  }}
+                  className="w-full py-3 rounded-2xl border border-white/20 text-white/80 font-semibold text-sm hover:bg-white/5 transition-colors cursor-pointer"
+                >
+                  Clear
+                </button>
               </div>
-            </form>
+            </div>
           </div>
         </div>
       )}
