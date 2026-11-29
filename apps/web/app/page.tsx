@@ -31,14 +31,12 @@ import {
   Zap,
   Ban,
   Radio,
-  ShieldCheck,
-  MapPin,
+
 } from 'lucide-react';
 import {
   lookupTelecomDetails,
   normalizeOperatorName,
   matchIndianCircle,
-  INDIAN_CIRCLES,
   OPERATOR_METADATA,
   type TelecomLookupResult,
 } from '@/lib/telecom';
@@ -187,8 +185,8 @@ export default function DashboardPage() {
 
   // Telecom Live Operator & Circle Fetch State
   const [isFetchingTelecom, setIsFetchingTelecom] = useState(false);
-  const [telecomLookupData, setTelecomLookupData] = useState<TelecomLookupResult | null>(null);
-  const [isMerchantOverridden, setIsMerchantOverridden] = useState(false);
+  const [_telecomLookupData, setTelecomLookupData] = useState<TelecomLookupResult | null>(null);
+  const [_isMerchantOverridden, setIsMerchantOverridden] = useState(false);
 
   // Dynamic QR Code Payment Modal State (When EG Payment balance is insufficient)
   const [activeQrPayment, setActiveQrPayment] = useState<{
