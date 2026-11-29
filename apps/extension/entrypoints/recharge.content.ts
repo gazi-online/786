@@ -5,6 +5,7 @@ import {
   extractPortalOperatorAndCircle,
   findEgPaymentMobileInput,
   findRechargeRowInTable,
+  parseEgPayment,
   parseMobileRechargeRows,
   parseSimpleWalletHeaderStats,
   selectOperatorCard,
@@ -30,6 +31,51 @@ export default defineContentScript({
     if (curHref.includes('recharge_history') || curHref.includes('_history')) {
       console.log('[WalletSync Recharge Content] Skipping history tab to avoid tab collision:', window.location.href);
       return;
+    }
+
+    const isEgPaymentPortal = window.location.hostname.includes('egpayment.com');
+    let lastEgSignature = '';
+
+    async function syncEgPaymentHistorySilently(forceSend = false) {
+      if (!isEgPaymentPortal) return null;
+      try {
+        const res = await fetch('https://egpayment.com/users/recharge_history', {
+          credentials: 'include',
+          cache: 'no-store',
+        });
+        if (!res.ok) return null;
+        const html = await res.text();
+        const result = parseEgPayment(html);
+        if (result.ok && result.rows.length > 0) {
+          const sig = `${result.rows.length}:${result.rows
+            .slice(0, 5)
+            .map((r) => `${r.txnId}_${r.status}`)
+            .join(',')}`;
+          if (forceSend || sig !== lastEgSignature) {
+            lastEgSignature = sig;
+            chrome.runtime.sendMessage({
+              type: 'CONTENT_PARSED_PAGE',
+              result,
+            }).catch(() => {});
+          }
+        }
+        return result;
+      } catch {
+        return null;
+      }
+    }
+
+    if (isEgPaymentPortal) {
+      setTimeout(() => {
+        void syncEgPaymentHistorySilently();
+      }, 1500);
+      setInterval(() => {
+        chrome.storage.local.get(['isPaused'], (res: { isPaused?: boolean }) => {
+          if (!res?.isPaused) {
+            void syncEgPaymentHistorySilently();
+          }
+        });
+      }, 45000);
     }
 
     // Clean any legacy injected artifacts
@@ -250,6 +296,14 @@ export default defineContentScript({
 
       const msg = validation.message;
 
+      if (msg.type === 'TRIGGER_PARSE' && isEgPaymentPortal) {
+        (async () => {
+          const result = await syncEgPaymentHistorySilently(true);
+          sendResponse({ success: Boolean(result), result });
+        })();
+        return true;
+      }
+
       if (msg.type === 'EXECUTE_PORTAL_RECHARGE') {
         const order = msg.order;
         console.log(`[WalletSync Recharge Content] Received order for ${order.operator} ₹${order.amountPaise / 100} to ${order.source}`);
@@ -344,7 +398,11 @@ export default defineContentScript({
             chrome.runtime.sendMessage(responsePayload).catch(() => {});
 
             // Also ingest any updated transaction rows into WalletSync
-            if (order.source === 'simplewallet') {
+            if (order.source === 'egpayment') {
+              setTimeout(() => {
+                void syncEgPaymentHistorySilently(true);
+              }, 1200);
+            } else if (order.source === 'simplewallet') {
               try {
                 const updatedRows = parseMobileRechargeRows(document);
                 const headerStats = parseSimpleWalletHeaderStats(document);

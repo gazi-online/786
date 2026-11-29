@@ -36,6 +36,24 @@ export default defineContentScript({
       window.location.hostname.includes('simplewallet.in') &&
       window.location.pathname.toLowerCase().endsWith('/web/mytrans.aspx');
 
+    const isEgPaymentHistoryPage =
+      window.location.hostname.includes('egpayment.com') &&
+      window.location.pathname.toLowerCase().includes('/users/recharge_history');
+
+    async function fetchFreshEgPaymentHistory(): Promise<ParseResult | null> {
+      try {
+        const res = await fetch('https://egpayment.com/users/recharge_history', {
+          credentials: 'include',
+          cache: 'no-store',
+        });
+        if (!res.ok) return null;
+        const html = await res.text();
+        return parse(html);
+      } catch {
+        return null;
+      }
+    }
+
     if (isSimpleWalletHistoryPage) {
       chrome.storage.local.get(
         ['autoClickEnabled', 'autoClickIntervalSeconds'],
@@ -111,6 +129,15 @@ export default defineContentScript({
         const message = validation.message;
 
         if (message.type === 'TRIGGER_PARSE' || message.type === 'TRIGGER_SHOW_CLICK') {
+          if (isEgPaymentHistoryPage) {
+            (async () => {
+              const freshResult = await fetchFreshEgPaymentHistory();
+              const finalResult = freshResult || parseCurrentPage();
+              sendResponse({ success: true, result: finalResult });
+            })();
+            return true;
+          }
+
           const currentResult = parseCurrentPage();
 
           // If refresh requested or manual TRIGGER_SHOW_CLICK on SimpleWallet, attempt safe auto-click if enabled
@@ -196,6 +223,28 @@ export default defineContentScript({
     observer.observe(observerTarget, { childList: true, subtree: true });
 
     // 5. Periodic auto-refresh while tab is kept open (if enabled in settings)
+    if (isEgPaymentHistoryPage) {
+      setInterval(() => {
+        chrome.storage.local.get(['isPaused'], async (liveRes: { isPaused?: boolean }) => {
+          if (liveRes?.isPaused) return;
+          const fresh = await fetchFreshEgPaymentHistory();
+          if (fresh && fresh.ok && fresh.rows.length > 0) {
+            const signature = `${fresh.rows.length}:${fresh.rows
+              .slice(0, 5)
+              .map((r) => `${r.txnId}_${r.status}`)
+              .join(',')}`;
+            if (signature !== lastParsedSignature) {
+              lastParsedSignature = signature;
+              chrome.runtime.sendMessage({
+                type: 'CONTENT_PARSED_PAGE',
+                result: fresh,
+              }).catch(() => {});
+            }
+          }
+        });
+      }, 45000);
+    }
+
     if (isSimpleWalletHistoryPage) {
       chrome.storage.local.get(
         ['autoClickEnabled', 'autoClickIntervalSeconds', 'isPaused'],
