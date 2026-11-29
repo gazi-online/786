@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { decryptCustomerNo } from '@/lib/crypto';
 
 const DEFAULT_GATEWAY_URL = 'https://openwa-integration-service.vercel.app/api/send';
 
@@ -135,6 +136,46 @@ export function notifyMerchantWhatsApp(text: string): void {
   }).catch((err) => {
     console.error('[WhatsApp Notify] Failed to send merchant alert:', err);
   });
+}
+
+/**
+ * Sends a non-blocking WhatsApp confirmation/receipt to the customer's mobile number.
+ * Decrypts customerNoEnc safely in-memory and never logs plain phone numbers.
+ */
+export function notifyCustomerWhatsApp(
+  customerNoEnc: string,
+  tenantId: string,
+  text: string,
+): void {
+  if (
+    process.env.WHATSAPP_NOTIFY_ENABLED === 'false' ||
+    process.env.WHATSAPP_CUSTOMER_NOTIFY_ENABLED === 'false'
+  ) {
+    return;
+  }
+  const apiKey = process.env.OPENWA_API_KEY || process.env.WHATSAPP_API_KEY;
+  if (!apiKey || !customerNoEnc) return;
+
+  try {
+    const full = decryptCustomerNo(customerNoEnc, tenantId);
+    let mobile = full;
+    if (full.startsWith('{')) {
+      const parsed = JSON.parse(full) as { customerNo?: string };
+      mobile = parsed.customerNo || '';
+    }
+    const digits = mobile.replace(/\D/g, '');
+    if (!/^[6-9]\d{9}$/.test(digits)) return;
+
+    void sendWhatsAppMessage({
+      phone: digits,
+      text,
+      apiKey,
+    }).catch(() => {
+      console.error('[WhatsApp Customer Notify] Failed to deliver customer receipt');
+    });
+  } catch {
+    // Ignore decryption errors silently without exposing PII
+  }
 }
 
 export type ParsedWhatsAppCommand =

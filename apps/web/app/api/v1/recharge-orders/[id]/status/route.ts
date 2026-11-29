@@ -7,7 +7,7 @@ import {
 } from '@walletsync/contract';
 import { verifyDeviceForRecharge } from '@/lib/recharge';
 import { broadcastSseEvent } from '@/lib/sse';
-import { notifyMerchantWhatsApp } from '@/lib/whatsapp';
+import { notifyMerchantWhatsApp, notifyCustomerWhatsApp } from '@/lib/whatsapp';
 import { eq, and } from 'drizzle-orm';
 
 const CORS_HEADERS = {
@@ -191,6 +191,11 @@ export async function POST(req: NextRequest, context: RouteContext) {
       } else if (nextStatus === 'submitted' || nextStatus === 'success') {
         notifyMerchantWhatsApp(
           `WalletSync: ${order.operator} ₹${order.amountPaise / 100} (••••${order.customerLast4}) recharge ${nextStatus.toUpperCase()}.`,
+        );
+        notifyCustomerWhatsApp(
+          order.customerNoEnc,
+          device.tenantId,
+          `Your ${order.operator} recharge of ₹${order.amountPaise / 100} (••••${order.customerLast4}) has been ${nextStatus === 'success' ? 'completed successfully' : 'submitted for processing'}. Thank you!`,
         );
       } else if (nextStatus === 'failed' || nextStatus === 'needs_manual_action') {
         notifyMerchantWhatsApp(
