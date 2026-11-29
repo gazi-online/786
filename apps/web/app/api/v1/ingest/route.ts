@@ -22,6 +22,7 @@ import {
 import { checkRateLimit } from '@/lib/rate-limit';
 import { broadcastSseEvent } from '@/lib/sse';
 import { reconcileTransactionWithRechargeOrder } from '@/lib/reconciliation';
+import { notifyMerchantWhatsApp } from '@/lib/whatsapp';
 import {
   findMemoryDeviceByTokenHash,
   addMemoryTransactions,
@@ -427,6 +428,27 @@ export async function POST(req: NextRequest) {
         return { ...r, status: s };
       }),
     });
+  }
+
+  if (response.inserted > 0 && data.rows.length > 0) {
+    const portalLabel = portal === 'egpayment' ? 'EG Payment' : 'SimpleWallet';
+    if (response.inserted === 1) {
+      const r = data.rows[0]!;
+      notifyMerchantWhatsApp(
+        [
+          `🔔 নতুন ট্রানজ্যাকশন (${portalLabel})`,
+          `📱 নম্বর: ${r.customerNo}`,
+          `📶 অপারেটর: ${r.serviceName}`,
+          `💰 টাকা: ₹${Math.round(r.amountPaise / 100)}`,
+          `📌 স্ট্যাটাস: ${r.statusRaw || r.status}`,
+          `🆔 Txn: ${r.txnId}`,
+        ].join('\n'),
+      );
+    } else {
+      notifyMerchantWhatsApp(
+        `🔔 ${response.inserted}টি নতুন ট্রানজ্যাকশন সিঙ্ক হয়েছে (${portalLabel})।`,
+      );
+    }
   }
 
   return NextResponse.json(response, { status: 200 });
