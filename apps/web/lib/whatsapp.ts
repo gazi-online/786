@@ -2,7 +2,8 @@ import crypto from 'node:crypto';
 import { decryptCustomerNo } from '@/lib/crypto';
 import { formatKolkataDate } from '@/lib/i18n';
 
-const DEFAULT_GATEWAY_URL = 'https://openwa-integration-service.vercel.app/api/send';
+const DEFAULT_GATEWAY_URL =
+  'https://openwa-whatsapp-ae5x.onrender.com/api/sessions/7f83e966-556b-447b-8694-9a2959968bc5/messages/send-text';
 
 export interface SendWhatsAppParams {
   phone: string;
@@ -63,7 +64,6 @@ export async function sendWhatsAppMessage(
   const gatewayUrl =
     params.gatewayUrl ||
     process.env.OPENWA_GATEWAY_URL ||
-    process.env.WHATSAPP_API_URL ||
     DEFAULT_GATEWAY_URL;
 
   if (!apiKey) {
@@ -81,6 +81,11 @@ export async function sendWhatsAppMessage(
     };
   }
 
+  const isDirectCloudGateway = gatewayUrl.includes('/messages/send-text');
+  const payload = isDirectCloudGateway
+    ? { chatId: `${normalizedPhone}@c.us`, text: params.text }
+    : { phone: normalizedPhone, text: params.text };
+
   try {
     const res = await fetch(gatewayUrl, {
       method: 'POST',
@@ -88,26 +93,25 @@ export async function sendWhatsAppMessage(
         'Content-Type': 'application/json',
         'X-API-Key': apiKey,
       },
-      body: JSON.stringify({
-        phone: normalizedPhone,
-        text: params.text,
-      }),
+      body: JSON.stringify(payload),
     });
 
     const data = (await res.json().catch(() => null)) as {
       success?: boolean;
       error?: string;
+      id?: string;
+      messageId?: string;
       result?: { messageId?: string; id?: string };
     } | null;
 
-    if (!res.ok || !data?.success) {
+    if (!res.ok || data?.success === false) {
       return {
         ok: false,
         error: data?.error || `OpenWA Gateway returned HTTP ${res.status}`,
       };
     }
 
-    const msgId = data.result?.messageId || data.result?.id;
+    const msgId = data?.result?.messageId || data?.result?.id || data?.messageId || data?.id;
     return {
       ok: true,
       ...(msgId ? { messageId: msgId } : {}),

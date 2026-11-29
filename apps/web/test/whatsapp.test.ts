@@ -69,7 +69,7 @@ describe('OpenWA WhatsApp Gateway Integration', () => {
 
     expect(res).toEqual({ ok: true, messageId: 'msg_123' });
     expect(fetchSpy).toHaveBeenCalledWith(
-      'https://openwa-integration-service.vercel.app/api/send',
+      'https://openwa-whatsapp-ae5x.onrender.com/api/sessions/7f83e966-556b-447b-8694-9a2959968bc5/messages/send-text',
       expect.objectContaining({
         method: 'POST',
         headers: {
@@ -77,7 +77,7 @@ describe('OpenWA WhatsApp Gateway Integration', () => {
           'X-API-Key': 'test_api_key',
         },
         body: JSON.stringify({
-          phone: '919733671094',
+          chatId: '919733671094@c.us',
           text: 'Recharge ₹299 confirmed!',
         }),
       }),
