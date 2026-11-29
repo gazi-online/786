@@ -1,11 +1,15 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import crypto from 'node:crypto';
+import { NextRequest } from 'next/server';
 import {
   normalizeWhatsAppPhone,
   verifyOpenWASignature,
   parseWhatsAppRechargeCommand,
   sendWhatsAppMessage,
 } from '@/lib/whatsapp';
+import { POST as sendOtpRoute } from '../app/api/v1/auth/whatsapp-otp/send/route';
+import { POST as verifyOtpRoute } from '../app/api/v1/auth/whatsapp-otp/verify/route';
+import * as rateLimitModule from '@/lib/rate-limit';
 
 describe('OpenWA WhatsApp Gateway Integration', () => {
   afterEach(() => {
@@ -78,5 +82,62 @@ describe('OpenWA WhatsApp Gateway Integration', () => {
         }),
       }),
     );
+  });
+
+  it('sends and verifies WhatsApp OTP for authorized shop phone', async () => {
+    process.env.OPENWA_API_KEY = 'test_api_key';
+    process.env.WHATSAPP_NOTIFY_PHONE = '916295051584';
+    process.env.SUPABASE_JWT_SECRET = 'test_jwt_secret_for_otp_signing_123456';
+
+    vi.spyOn(rateLimitModule, 'checkRateLimit').mockResolvedValue({
+      success: true,
+      limit: 10,
+      remaining: 9,
+      reset: Math.floor(Date.now() / 1000) + 60,
+    });
+
+    let sentOtp = '';
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const parsed = JSON.parse(String(init?.body || '{}')) as { text?: string };
+      const match = parsed.text?.match(/\*(\d{6})\*/);
+      if (match && match[1]) sentOtp = match[1];
+      return new Response(
+        JSON.stringify({ success: true, result: { messageId: 'otp_msg_1' } }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    });
+
+    const sendReq = new NextRequest('http://localhost:3000/api/v1/auth/whatsapp-otp/send', {
+      method: 'POST',
+      body: JSON.stringify({ phone: '6295051584' }),
+    });
+    const sendRes = await sendOtpRoute(sendReq);
+    expect(sendRes.status).toBe(200);
+    const sendJson = (await sendRes.json()) as { ok: boolean; challengeToken: string };
+    expect(sendJson.ok).toBe(true);
+    expect(sentOtp).toMatch(/^\d{6}$/);
+
+    const verifyReq = new NextRequest('http://localhost:3000/api/v1/auth/whatsapp-otp/verify', {
+      method: 'POST',
+      body: JSON.stringify({
+        phone: '6295051584',
+        otp: sentOtp,
+        challengeToken: sendJson.challengeToken,
+      }),
+    });
+    const verifyRes = await verifyOtpRoute(verifyReq);
+    expect(verifyRes.status).toBe(200);
+    const verifyJson = (await verifyRes.json()) as { ok: boolean; role: string; token: string };
+    expect(verifyJson.ok).toBe(true);
+    expect(verifyJson.role).toBe('owner');
+    expect(verifyJson.token).toBeTruthy();
+
+    // Unauthorized phone is rejected with 403
+    const badReq = new NextRequest('http://localhost:3000/api/v1/auth/whatsapp-otp/send', {
+      method: 'POST',
+      body: JSON.stringify({ phone: '9999999999' }),
+    });
+    const badRes = await sendOtpRoute(badReq);
+    expect(badRes.status).toBe(403);
   });
 });

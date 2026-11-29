@@ -27,6 +27,8 @@ describe('Round 7 Step 1: Route Auth Table & Automated Route Directory Audit', (
     path.normalize('ingest/route.ts'),
     path.normalize('recharge-orders/claim/route.ts'),
     path.normalize('recharge-orders/[id]/status/route.ts'),
+    path.normalize('auth/whatsapp-otp/send/route.ts'),
+    path.normalize('auth/whatsapp-otp/verify/route.ts'),
   ]);
 
   it('audits every route file and fails if any route handler lacks authentication', () => {
