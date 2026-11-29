@@ -2707,8 +2707,9 @@ export default function DashboardPage() {
                             key={t.id}
                             type="button"
                             onClick={() => {
-                              const last4 = t.customerLast4;
-                              setRechargeCustomerNo(last4.padStart(10, '0'));
+                              if (revealedNumbers[t.id]) {
+                                handleRechargeCustomerNoChange(revealedNumbers[t.id]!);
+                              }
                               const op = t.operatorRef?.toUpperCase().includes('JIO') ? 'JIO'
                                 : t.operatorRef?.toUpperCase().includes('AIRTEL') ? 'AIRTEL'
                                 : t.operatorRef?.toUpperCase().includes('VI') ? 'VI'

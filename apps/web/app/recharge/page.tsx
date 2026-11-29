@@ -62,6 +62,7 @@ export default function RechargePage() {
   const [customerNo, setCustomerNo] = useState('');
   const [amount, setAmount] = useState('');
   const [confirmDuplicate, setConfirmDuplicate] = useState(false);
+  const [sessionRecentMobiles, setSessionRecentMobiles] = useState<Array<{ mobile: string; operator: string }>>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [duplicateWarning, setDuplicateWarning] = useState(false);
@@ -423,6 +424,10 @@ export default function RechargePage() {
       }
 
       setSuccessMessage(`Recharge order queued successfully! ID: ${data.order?.id?.slice(0, 8)}...`);
+      setSessionRecentMobiles((prev) => [
+        { mobile: cleanNo, operator },
+        ...prev.filter((item) => item.mobile !== cleanNo),
+      ].slice(0, 3));
       // Immediately notify extension to dispatch without waiting for background interval
       if (typeof window !== 'undefined') {
         window.postMessage({ type: 'WALLETSYNC_DISPATCH_RECHARGE_NOW' }, '*');
@@ -650,33 +655,51 @@ export default function RechargePage() {
                 )}
               </div>
 
-              {/* Recent Contacts from Orders */}
-              {orders.length > 0 && (
+              {/* Recent Contacts */}
+              {(sessionRecentMobiles.length > 0 || orders.length > 0) && (
                 <div className="flex items-center gap-2 mt-2.5 flex-wrap">
                   <span className="text-xs text-zinc-400 font-medium">Recent:</span>
-                  {orders
-                    .filter(
-                      (o, idx, arr) =>
-                        arr.findIndex((x) => x.customerLast4 === o.customerLast4 && x.operator === o.operator) === idx,
-                    )
-                    .slice(0, 3)
-                    .map((o) => (
-                      <button
-                        key={o.id}
-                        type="button"
-                        onClick={() => {
-                          setCustomerNo(o.customerLast4.padStart(10, '0'));
-                          const normOp = normalizeOperatorName(o.operator);
-                          if (normOp) {
-                            setOperator(normOp);
-                            setIsMerchantOverridden(true);
-                          }
-                        }}
-                        className="px-3 py-1 rounded-full border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-xs font-mono text-zinc-700 cursor-pointer transition-colors"
-                      >
-                        {o.customerNoMasked} · {o.operator}
-                      </button>
-                    ))}
+                  {sessionRecentMobiles.length > 0
+                    ? sessionRecentMobiles.map((item) => (
+                        <button
+                          key={item.mobile}
+                          type="button"
+                          onClick={() => {
+                            handleMobileNumberChange(item.mobile);
+                            const normOp = normalizeOperatorName(item.operator);
+                            if (normOp) {
+                              setOperator(normOp);
+                              setIsMerchantOverridden(true);
+                            }
+                          }}
+                          className="px-3 py-1 rounded-full border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-xs font-mono text-zinc-700 cursor-pointer transition-colors"
+                        >
+                          •••• {item.mobile.slice(-4)}
+                        </button>
+                      ))
+                    : orders
+                        .filter(
+                          (o, idx, arr) =>
+                            arr.findIndex((x) => x.customerLast4 === o.customerLast4) === idx,
+                        )
+                        .slice(0, 3)
+                        .map((o) => (
+                          <button
+                            key={o.id}
+                            type="button"
+                            onClick={() => {
+                              const normOp = normalizeOperatorName(o.operator);
+                              if (normOp) {
+                                setOperator(normOp);
+                                setIsMerchantOverridden(true);
+                              }
+                            }}
+                            title="Last 4 digits only (masked for security) — tap to select operator"
+                            className="px-3 py-1 rounded-full border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-xs font-mono text-zinc-700 cursor-pointer transition-colors"
+                          >
+                            •••• {o.customerLast4}
+                          </button>
+                        ))}
                 </div>
               )}
 
@@ -1060,25 +1083,14 @@ export default function RechargePage() {
 
       {/* Bottom Section: Active & Recent Recharge Orders Tracker */}
       <div className="p-5 my-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Radio className="w-4 h-4 text-indigo-500 animate-pulse" />
-            <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-              Recharge Orders Queue & Live Tracker
-            </h2>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 font-semibold">
-              Showing {Math.min(ordersLimit, orders.length)} of {orders.length} orders
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={fetchOrders}
-            className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold hover:underline flex items-center gap-1 cursor-pointer"
-          >
-            <RefreshCw className="w-3 h-3" />
-            <span>Refresh Feed</span>
-          </button>
+        <div className="flex items-center gap-2">
+          <Radio className="w-4 h-4 text-indigo-500 animate-pulse" />
+          <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+            Recharge Orders Queue & Live Tracker
+          </h2>
+          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 font-semibold">
+            Showing {Math.min(ordersLimit, orders.length)} of {orders.length} orders
+          </span>
         </div>
 
         {loadingOrders && orders.length === 0 ? (
@@ -1098,7 +1110,7 @@ export default function RechargePage() {
                     <th className="py-2.5 px-3">Target Number</th>
                     <th className="py-2.5 px-3">Operator / Portal</th>
                     <th className="py-2.5 px-3 text-right">Amount</th>
-                    <th className="py-2.5 px-3">Created</th>
+                    <th className="py-2.5 px-3 hidden sm:table-cell">Created</th>
                     <th className="py-2.5 px-3 text-right">Action / Reconciliation</th>
                   </tr>
                 </thead>
@@ -1192,14 +1204,14 @@ export default function RechargePage() {
                           {formatPaise(order.amountPaise)}
                         </td>
 
-                        <td className="py-2.5 px-3 text-zinc-400 whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-zinc-400 whitespace-nowrap hidden sm:table-cell">
                           {formatKolkataDate(order.createdAt)}
                         </td>
 
                         <td className="py-2.5 px-3 text-right whitespace-nowrap">
                           {order.failureCode === 'logged_out' && (
                             <a
-                              href={order.source === 'simplewallet' ? 'https://simplewallet.in/web/MobileRecharge.aspx?mID=822&PID=821' : 'https://egpayment.com/users/recharge'}
+                              href={order.source === 'simplewallet' ? 'https://simplewallet.in/web/MobileRecharge.aspx?mID=822&PID=821' : 'https://egpayment.com/users/recharge/Prepaid'}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="px-2 py-1 rounded-md text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 transition-colors inline-flex items-center gap-1 mr-1"
