@@ -255,11 +255,15 @@ export default defineBackground(() => {
         for (const r of recentRows) {
           txnMap.set(getKey(r), r);
         }
-        const mergedRecent = Array.from(txnMap.values()).sort((a, b) => {
+        const sortByTimeDesc = (a: { occurredAt: string }, b: { occurredAt: string }) => {
           const tA = new Date(a.occurredAt).getTime();
           const tB = new Date(b.occurredAt).getTime();
           return (isNaN(tB) ? 0 : tB) - (isNaN(tA) ? 0 : tA);
-        }).slice(0, 20);
+        };
+        const allValues = Array.from(txnMap.values()).sort(sortByTimeDesc);
+        const swRows = allValues.filter((t) => (t.source || 'simplewallet') === 'simplewallet').slice(0, 15);
+        const egRows = allValues.filter((t) => t.source === 'egpayment').slice(0, 15);
+        const mergedRecent = [...swRows, ...egRows].sort(sortByTimeDesc);
 
         const swCount = source === 'simplewallet' ? payload.rows.length : storage.simplewalletCount || 0;
         const egCount = source === 'egpayment' ? payload.rows.length : storage.egpaymentCount || 0;
@@ -396,7 +400,10 @@ export default defineBackground(() => {
       }
 
       if (message.type === 'DISPATCH_RECHARGE_NOW') {
-        triggerRechargeDispatcherCycle().then(sendResponse);
+        Promise.all([
+          triggerSyncCycle().catch(() => {}),
+          triggerRechargeDispatcherCycle(),
+        ]).then(([, dispatchRes]) => sendResponse(dispatchRes));
         return true;
       }
 
