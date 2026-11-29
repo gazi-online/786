@@ -315,6 +315,7 @@ export default function DashboardPage() {
     updatedAt: string;
   }>>([]);
   const [rechargeOrdersLimit, setRechargeOrdersLimit] = useState<number>(5);
+  const [showOlderTxns, setShowOlderTxns] = useState<boolean>(false);
 
   async function fetchRechargeOrders() {
     try {
@@ -1121,7 +1122,7 @@ export default function DashboardPage() {
   }
 
   // Filtered transactions derived from deduplicated stream
-  const filtered = deduplicatedTxns.filter((t) => {
+  const allFiltered = deduplicatedTxns.filter((t) => {
     if (portalFilter !== 'all' && t.source !== portalFilter) return false;
     if (statusFilter !== 'all' && resolveDisplayStatus(t) !== statusFilter) return false;
     if (serviceFilter !== 'all' && t.service !== serviceFilter) return false;
@@ -1133,6 +1134,11 @@ export default function DashboardPage() {
     }
     return true;
   });
+
+  const lastDayCutoffMs = Date.now() - 24 * 60 * 60 * 1000;
+  const recentFiltered = allFiltered.filter((t) => getTimeMs(t.occurredAt) >= lastDayCutoffMs);
+  const olderHiddenCount = Math.max(0, allFiltered.length - recentFiltered.length);
+  const filtered = showOlderTxns || search.trim().length > 0 ? allFiltered : recentFiltered;
 
   return (
     <AppLayout>
@@ -1856,6 +1862,20 @@ export default function DashboardPage() {
                 <option value="DTH">DTH</option>
                 <option value="POSTPAID">POSTPAID</option>
               </select>
+
+              {olderHiddenCount > 0 && !search.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setShowOlderTxns((v) => !v)}
+                  className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                    showOlderTxns
+                      ? 'border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
+                      : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
+                  }`}
+                >
+                  {showOlderTxns ? 'Hide Older (Last 24h)' : `Show Older (${olderHiddenCount})`}
+                </button>
+              )}
             </div>
           </div>
 
@@ -1871,7 +1891,15 @@ export default function DashboardPage() {
                   ? 'Your terminal is connected and ready. Open SimpleWallet or EG Payment in your browser and click "Sync Both Portals" in the extension to capture transactions.'
                   : t.dashboard.noRecentTxnsDesc}
               </p>
-              {deviceHeartbeat.status !== 'not_paired' ? (
+              {olderHiddenCount > 0 && !showOlderTxns && !search.trim() ? (
+                <button
+                  type="button"
+                  onClick={() => setShowOlderTxns(true)}
+                  className="mt-4 px-4 py-2 text-xs font-semibold rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:opacity-90 transition-opacity inline-flex items-center gap-2 cursor-pointer shadow-xs"
+                >
+                  Show {olderHiddenCount} Older Transactions
+                </button>
+              ) : deviceHeartbeat.status !== 'not_paired' ? (
                 <button
                   type="button"
                   onClick={() => setShowDeviceDetailsModal(true)}
@@ -2017,6 +2045,22 @@ export default function DashboardPage() {
                   </tbody>
                 </table>
               </div>
+              {olderHiddenCount > 0 && !search.trim() && (
+                <div className="px-4 py-2.5 bg-zinc-50 dark:bg-zinc-950/60 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+                  <span>
+                    {showOlderTxns
+                      ? `Showing all ${allFiltered.length} transactions`
+                      : `Showing last 24h (${recentFiltered.length}) • ${olderHiddenCount} older hidden`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowOlderTxns((v) => !v)}
+                    className="font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  >
+                    {showOlderTxns ? 'Show Last 24h Only' : `Show Older (${olderHiddenCount})`}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
