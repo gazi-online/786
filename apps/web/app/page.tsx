@@ -2682,6 +2682,10 @@ export default function DashboardPage() {
                     <div className="flex items-center gap-2 mt-2 flex-wrap">
                       <span className="text-xs text-zinc-400 font-medium">Recent:</span>
                       {deduplicatedTxns
+                        .filter(
+                          (t, idx, arr) =>
+                            arr.findIndex((x) => x.customerLast4 === t.customerLast4) === idx,
+                        )
                         .slice(0, 3)
                         .map((t) => (
                           <button
@@ -2699,7 +2703,7 @@ export default function DashboardPage() {
                             }}
                             className="px-3 py-1 rounded-full border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-xs font-mono text-zinc-700 cursor-pointer transition-colors"
                           >
-                            {t.customerNoMasked} · {t.operatorRef}
+                            •••• {t.customerLast4}
                           </button>
                         ))}
                     </div>
