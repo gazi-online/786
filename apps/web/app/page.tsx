@@ -26,7 +26,6 @@ import {
   ChevronDown,
   ChevronUp,
   ArrowUpRight,
-  Layers,
   FileCode,
   Zap,
   Ban,
@@ -1149,192 +1148,149 @@ export default function DashboardPage() {
   return (
     <AppLayout>
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-6 border-b border-zinc-200 dark:border-zinc-800 gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between pb-5 border-b border-zinc-200 dark:border-zinc-800 gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-            {t.dashboard.title}
-          </h1>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-            {t.dashboard.subtitle}
-          </p>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+              {t.dashboard.title}
+            </h1>
+            {deviceHeartbeat.status === 'connected' ? (
+              <button
+                type="button"
+                onClick={() => setShowDeviceDetailsModal(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 cursor-pointer transition-colors"
+                title="View connected terminal details"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span>Terminal Connected</span>
+              </button>
+            ) : deviceHeartbeat.status === 'offline' ? (
+              <button
+                type="button"
+                onClick={() => setShowDeviceDetailsModal(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-zinc-500/10 hover:bg-zinc-500/20 text-zinc-600 dark:text-zinc-400 border border-zinc-500/20 cursor-pointer transition-colors"
+                title="View terminal details"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-zinc-400" />
+                <span>Terminal Offline</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={openPairingModal}
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/20 cursor-pointer transition-colors"
+              >
+                <Smartphone className="w-3 h-3" />
+                <span>{t.dashboard.connectExtension}</span>
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+            <span>{t.dashboard.subtitle}</span>
+            <span>·</span>
+            <span>
+              Last synced:{' '}
+              {deviceHeartbeat.lastSyncAt
+                ? formatKolkataDate(deviceHeartbeat.lastSyncAt)
+                : lastSyncTime
+                ? formatKolkataDate(lastSyncTime)
+                : 'Never'}
+            </span>
+          </div>
         </div>
-        <div className="flex items-center gap-3">
+
+        <div className="flex items-center gap-2 flex-wrap">
           <button
+            type="button"
             onClick={openNewRechargeModal}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-xs transition-all cursor-pointer hover:shadow-indigo-500/20"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-sm transition-all cursor-pointer"
           >
-            <Zap className="w-4 h-4 fill-white" />
+            <Zap className="w-3.5 h-3.5 fill-white" />
             <span>New Recharge</span>
           </button>
 
-          {deviceHeartbeat.status !== 'not_paired' ? (
-            <button
-              onClick={() => setShowDeviceDetailsModal(true)}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition-colors cursor-pointer"
-            >
-              <span className={`w-2 h-2 rounded-full ${deviceHeartbeat.status === 'connected' ? 'bg-white animate-pulse' : 'bg-zinc-300'}`} />
-              <Smartphone className="w-4 h-4" />
-              <span>{deviceHeartbeat.status === 'connected' ? 'Connected Terminal' : 'Paired Terminal'}</span>
-            </button>
-          ) : (
-            <button
-              onClick={openPairingModal}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors cursor-pointer"
-            >
-              <Smartphone className="w-4 h-4" />
-              {t.dashboard.connectExtension}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={handleSyncAllDataNow}
+            disabled={isSyncingAll}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isSyncingAll ? 'animate-spin' : ''}`} />
+            <span>{isSyncingAll ? 'Syncing...' : 'Sync All'}</span>
+          </button>
 
           <button
+            type="button"
+            onClick={() => setShowDirectIngestModal(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 transition-colors cursor-pointer"
+            title="Manually paste and ingest table HTML from any browser"
+          >
+            <FileCode className="w-3.5 h-3.5 text-blue-500" />
+            <span className="hidden sm:inline">HTML Ingest</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => fetchTransactions(false)}
-            className="p-2 text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+            className="p-2 text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
             title={t.common.refresh}
           >
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
-      {/* Live Terminal Heartbeat Status Bar (CHANGE 3) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-3 my-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white/60 dark:bg-zinc-900/60 backdrop-blur-xs">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-            Terminal Status:
-          </span>
-
-          {deviceHeartbeat.status === 'connected' && (
-            <button
-              type="button"
-              onClick={() => setShowDeviceDetailsModal(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 cursor-pointer transition-colors"
-              title="Click to view connected terminal details"
-            >
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              Connected (View Details)
-            </button>
-          )}
-
-          {deviceHeartbeat.status === 'offline' && (
-            <button
-              type="button"
-              onClick={() => setShowDeviceDetailsModal(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-zinc-500/10 hover:bg-zinc-500/20 text-zinc-600 dark:text-zinc-400 border border-zinc-500/20 cursor-pointer transition-colors"
-              title="Click to view terminal details"
-            >
-              <span className="w-2 h-2 rounded-full bg-zinc-400" />
-              Offline (View Details)
-            </button>
-          )}
-
-          {deviceHeartbeat.status === 'not_paired' && (
-            <button
-              type="button"
-              onClick={openPairingModal}
-              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/20 cursor-pointer transition-colors"
-              title="Click to pair a new extension"
-            >
-              <span className="w-2 h-2 rounded-full bg-amber-400" />
-              Not paired (Click to Connect)
-            </button>
-          )}
-
-          {!deviceHeartbeat.portalLoggedIn && deviceHeartbeat.status === 'connected' && (
-            <button
-              type="button"
-              onClick={() => setShowDeviceDetailsModal(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 cursor-pointer transition-colors"
-            >
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-              Portal login needed
-            </button>
-          )}
-        </div>
-
-        <div className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
-          <span>
-            Last synced:{' '}
-            {deviceHeartbeat.lastSyncAt
-              ? formatKolkataDate(deviceHeartbeat.lastSyncAt)
-              : lastSyncTime
-              ? formatKolkataDate(lastSyncTime)
-              : 'Never'}
-          </span>
-        </div>
-      </div>
-
-      {/* ==================================================== */}
-      {/* RECHARGE PORTAL CONTROL HUB (Operate Directly from Web App) */}
-      {/* ==================================================== */}
-      <div className="p-4 my-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 shadow-xs space-y-3.5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-blue-600/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold">
-              <Layers className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-                Recharge Portal Hub & Live Sync
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                  Direct Web Control
-                </span>
-              </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Operate and launch your recharge portals directly from this dashboard without needing the extension popup.
-              </p>
+      {/* Contextual Health / Login Warning (only shown when action is needed) */}
+      {(deviceStatus !== 'ok' || (!deviceHeartbeat.portalLoggedIn && deviceHeartbeat.status === 'connected')) && (
+        <div
+          role="alert"
+          className="my-4 p-3.5 rounded-xl border border-amber-300 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 flex items-center justify-between gap-3 text-amber-900 dark:text-amber-200"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+            <div className="text-xs">
+              <span className="font-semibold">
+                {!deviceHeartbeat.portalLoggedIn && deviceHeartbeat.status === 'connected'
+                  ? 'Portal login needed: '
+                  : 'Sync Warning: '}
+              </span>
+              <span>
+                {!deviceHeartbeat.portalLoggedIn && deviceHeartbeat.status === 'connected'
+                  ? 'Please log in to SimpleWallet / EG Payment in your browser terminal.'
+                  : deviceStatus === 'logged_out'
+                  ? t.dashboard.deviceLoggedOutWarning
+                  : deviceStatus === 'layout_changed'
+                  ? t.dashboard.deviceLayoutChangedWarning
+                  : t.dashboard.deviceOfflineWarning}
+              </span>
             </div>
           </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={openNewRechargeModal}
-              className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
-            >
-              <Zap className="w-3.5 h-3.5 fill-white" />
-              <span>New Recharge</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowDirectIngestModal(true)}
-              className="px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
-              title="Manually paste and ingest table HTML from any browser"
-            >
-              <FileCode className="w-3.5 h-3.5 text-blue-500" />
-              <span>Direct HTML Ingest</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleSyncAllDataNow}
-              disabled={isSyncingAll}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-blue-600/20 flex items-center gap-2 cursor-pointer active:scale-95 transition-all disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingAll ? 'animate-spin' : ''}`} />
-              <span>{isSyncingAll ? 'Syncing All Portals...' : 'Sync All Data Now'}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowDeviceDetailsModal(true)}
+            className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold shrink-0 cursor-pointer transition-colors"
+          >
+            Details
+          </button>
         </div>
+      )}
 
+      {/* ==================================================== */}
+      {/* PORTAL BALANCES & QUICK LAUNCH */}
+      {/* ==================================================== */}
+      <div className="my-5 space-y-4">
         {/* Dual Portal Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Card 1: SimpleWallet */}
-          <div className="p-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-950/40 hover:border-blue-500/40 transition-all flex flex-col justify-between group">
-            <div className="flex items-center justify-between mb-2.5">
+          <div className="p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 hover:border-blue-500/40 transition-all flex flex-col justify-between shadow-2xs">
+            <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center font-black text-xs text-blue-500 dark:text-blue-400">
+                <div className="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center font-black text-xs text-blue-600 dark:text-blue-400">
                   SW
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-bold text-xs text-zinc-900 dark:text-zinc-100">SimpleWallet</h3>
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      Auto-Click Show Active
-                    </span>
-                  </div>
-                  <span className="text-[10px] text-zinc-400 font-mono">simplewallet.in</span>
+                  <h2 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">SimpleWallet</h2>
+                  <span className="text-[11px] text-zinc-400 font-mono">simplewallet.in</span>
                 </div>
               </div>
 
@@ -1342,37 +1298,33 @@ export default function DashboardPage() {
                 href="https://simplewallet.in/web/MyTrans.aspx?ST=1&mID=824&PID=821"
                 target="_blank"
                 rel="noreferrer"
-                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer active:scale-95"
+                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
                 title="Launch SimpleWallet transaction history in a new tab"
               >
-                <span>Launch SimpleWallet</span>
+                <span>Open Portal</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </a>
             </div>
 
-            {/* Live SimpleWallet Portal Stats: Regular Wallet Balance & Disc Commission */}
-            <div className="my-2 p-2.5 rounded-lg bg-white/80 dark:bg-zinc-900/70 border border-blue-100/80 dark:border-blue-900/30 grid grid-cols-2 gap-2 shadow-2xs">
+            <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200/70 dark:border-zinc-800/70 grid grid-cols-2 gap-3">
               <div>
-                <div className="flex items-center gap-1 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
-                  <span>Regular (Wallet)</span>
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                  <span>Wallet Balance</span>
                   {portalStats.simplewallet.balancePaise !== null && (
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   )}
                 </div>
-                <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                <span className="text-base font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
                   {portalStats.simplewallet.balancePaise !== null
                     ? formatPaise(portalStats.simplewallet.balancePaise)
                     : '—'}
                 </span>
               </div>
-              <div className="border-l border-zinc-200/60 dark:border-zinc-800/60 pl-2.5">
-                <div className="flex items-center gap-1 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
-                  <span>Disc (Commission)</span>
-                  {portalStats.simplewallet.commissionPaise !== null && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  )}
+              <div className="border-l border-zinc-200/70 dark:border-zinc-800/70 pl-3">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                  <span>Disc Commission</span>
                 </div>
-                <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                <span className="text-base font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                   {portalStats.simplewallet.commissionPaise !== null
                     ? formatPaise(portalStats.simplewallet.commissionPaise)
                     : '—'}
@@ -1380,37 +1332,26 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <div className="pt-2 border-t border-zinc-200/60 dark:border-zinc-800/60 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
-              <span>Today's Synced: <strong className="text-zinc-900 dark:text-zinc-200 font-semibold">{simplewalletCount} records</strong></span>
-              <span className="text-[10px] text-zinc-400 flex items-center gap-1">
-                {portalStats.simplewallet.updatedAt ? (
-                  <>
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    <span>Live {formatKolkataDate(portalStats.simplewallet.updatedAt)}</span>
-                  </>
-                ) : (
-                  'Opens MyTrans.aspx directly'
-                )}
+            <div className="pt-2.5 mt-2.5 border-t border-zinc-100 dark:border-zinc-800/60 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
+              <span>Today&apos;s Synced: <strong className="text-zinc-900 dark:text-zinc-200 font-semibold">{simplewalletCount} records</strong></span>
+              <span className="text-[10px] text-zinc-400">
+                {portalStats.simplewallet.updatedAt
+                  ? `Live ${formatKolkataDate(portalStats.simplewallet.updatedAt)}`
+                  : 'Ready'}
               </span>
             </div>
           </div>
 
           {/* Card 2: EG Payment */}
-          <div className="p-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-950/40 hover:border-amber-500/40 transition-all flex flex-col justify-between group">
-            <div className="flex items-center justify-between mb-2.5">
+          <div className="p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 hover:border-amber-500/40 transition-all flex flex-col justify-between shadow-2xs">
+            <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center font-black text-xs text-amber-500 dark:text-amber-400">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center font-black text-xs text-amber-600 dark:text-amber-400">
                   EG
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-bold text-xs text-zinc-900 dark:text-zinc-100">EG Payment</h3>
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      Live Stream Ready
-                    </span>
-                  </div>
-                  <span className="text-[10px] text-zinc-400 font-mono">egpayment.com</span>
+                  <h2 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">EG Payment</h2>
+                  <span className="text-[11px] text-zinc-400 font-mono">egpayment.com</span>
                 </div>
               </div>
 
@@ -1418,49 +1359,68 @@ export default function DashboardPage() {
                 href="https://egpayment.com/users/recharge_history"
                 target="_blank"
                 rel="noreferrer"
-                className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer active:scale-95"
+                className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
                 title="Launch EG Payment recharge history in a new tab"
               >
-                <span>Launch EG Payment</span>
+                <span>Open Portal</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </a>
             </div>
 
-            <div className="pt-2 border-t border-zinc-200/60 dark:border-zinc-800/60 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
-              <span>Today's Synced: <strong className="text-zinc-900 dark:text-zinc-200 font-semibold">{egpaymentCount} records</strong></span>
-              <span className="text-[10px] text-zinc-400">Auto-extracted in background</span>
+            <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200/70 dark:border-zinc-800/70 flex items-center justify-between">
+              <div>
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                  <span>Wallet Balance</span>
+                  {portalStats.egpayment.balancePaise !== null && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  )}
+                </div>
+                <span className="text-base font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                  {portalStats.egpayment.balancePaise !== null
+                    ? formatPaise(portalStats.egpayment.balancePaise)
+                    : '—'}
+                </span>
+              </div>
+              <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                Background Sync
+              </span>
+            </div>
+
+            <div className="pt-2.5 mt-2.5 border-t border-zinc-100 dark:border-zinc-800/60 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
+              <span>Today&apos;s Synced: <strong className="text-zinc-900 dark:text-zinc-200 font-semibold">{egpaymentCount} records</strong></span>
+              <span className="text-[10px] text-zinc-400">
+                {portalStats.egpayment.updatedAt
+                  ? `Live ${formatKolkataDate(portalStats.egpayment.updatedAt)}`
+                  : 'Auto-extracted'}
+              </span>
             </div>
           </div>
         </div>
 
-        {/* Recent Automated Recharge Orders (Live Tracker) */}
-        <div className="pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-2.5">
+        {/* Recent Automated Recharge Orders (Shown when orders exist) */}
+        {rechargeOrdersList.length > 0 && (
+        <div className="p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 shadow-2xs space-y-2.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
                 <Radio className="w-3.5 h-3.5 text-indigo-500 animate-pulse" />
-                Recent Recharge Automation Orders
+                Recent Recharge Orders
               </span>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">
-                Showing {Math.min(rechargeOrdersLimit, rechargeOrdersList.length)} of {rechargeOrdersList.length} orders
+                {Math.min(rechargeOrdersLimit, rechargeOrdersList.length)} of {rechargeOrdersList.length}
               </span>
             </div>
 
-            <button
-              type="button"
-              onClick={openNewRechargeModal}
-              className="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+            <Link
+              href="/recharge"
+              className="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 font-semibold flex items-center gap-1 hover:underline"
             >
-              <span>+ Create Recharge</span>
-            </button>
+              <span>Open Recharge Hub</span>
+              <ArrowUpRight className="w-3 h-3" />
+            </Link>
           </div>
 
-          {rechargeOrdersList.length === 0 ? (
-            <div className="p-4 rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/20 text-center text-xs text-zinc-500 dark:text-zinc-400">
-              No recharge orders created yet today. Click <button type="button" onClick={openNewRechargeModal} className="text-indigo-600 dark:text-indigo-400 font-semibold underline cursor-pointer">New Recharge</button> to automate mobile recharges directly through your paired terminal.
-            </div>
-          ) : (
-            <div className="space-y-2.5">
+          <div className="space-y-2.5">
               <div className="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
               <table className="w-full text-left text-xs">
                 <thead className="bg-zinc-50 dark:bg-zinc-900/60 border-b border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 font-semibold">
@@ -1640,27 +1600,9 @@ export default function DashboardPage() {
               </div>
             )}
             </div>
-          )}
         </div>
+        )}
       </div>
-
-      {/* Device Health Banner */}
-      {deviceStatus !== 'ok' && (
-        <div
-          role="alert"
-          className="my-6 p-4 rounded-xl border border-amber-300 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 flex items-start gap-3 text-amber-900 dark:text-amber-200"
-        >
-          <AlertTriangle className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
-          <div>
-            <h4 className="font-semibold text-sm">Sync Warning</h4>
-            <p className="text-xs mt-0.5">
-              {deviceStatus === 'logged_out' && t.dashboard.deviceLoggedOutWarning}
-              {deviceStatus === 'layout_changed' && t.dashboard.deviceLayoutChangedWarning}
-              {deviceStatus === 'offline' && t.dashboard.deviceOfflineWarning}
-            </p>
-          </div>
-        </div>
-      )}
 
       {/* STATE 1: LOADING SKELETON */}
       {loading && transactions.length === 0 && (
@@ -1712,7 +1654,7 @@ export default function DashboardPage() {
                 {formatPaise(stats.totalAmountPaise)}
               </p>
               <span className="text-[11px] text-zinc-500 mt-1 block">
-                {stats.totalCount > 0 ? '+0% vs yesterday' : '—'}
+                {stats.totalCount > 0 ? `${stats.successCount} successful` : '—'}
               </span>
             </div>
 
@@ -2183,6 +2125,46 @@ export default function DashboardPage() {
                 <span className="font-medium text-base text-zinc-600 dark:text-zinc-300 tabular-nums">
                   {formatPaise(selectedTxn.discountPaise)} ({selectedTxn.discountPct}%)
                 </span>
+              </div>
+              <div className="col-span-2">
+                <span className="text-zinc-400 block">Customer WhatsApp Receipt</span>
+                <div className="mt-1">
+                  {(() => {
+                    const receipt = selectedTxn as ApiTransaction & {
+                      receiptStatus?: 'sent' | 'failed' | null;
+                      receiptError?: string | null;
+                      receiptSentAt?: string | null;
+                    };
+                    if (receipt.receiptStatus === 'sent') {
+                      return (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 text-xs font-semibold">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                          <span>
+                            SMS Sent ✓{receipt.receiptSentAt ? ` · ${formatKolkataDate(receipt.receiptSentAt)}` : ''}
+                          </span>
+                        </span>
+                      );
+                    }
+                    if (receipt.receiptStatus === 'failed') {
+                      return (
+                        <div className="p-2.5 rounded-lg bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20 text-xs space-y-0.5">
+                          <div className="font-semibold flex items-center gap-1.5">
+                            <XCircle className="w-3.5 h-3.5 text-rose-500" />
+                            <span>SMS Failed</span>
+                          </div>
+                          {receipt.receiptError && (
+                            <p className="text-[11px] opacity-90">{receipt.receiptError}</p>
+                          )}
+                        </div>
+                      );
+                    }
+                    return (
+                      <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                        No delivery log recorded for this transaction.
+                      </span>
+                    );
+                  })()}
+                </div>
               </div>
               <div className="col-span-2">
                 <span className="text-zinc-400 block">{t.common.customer}</span>
