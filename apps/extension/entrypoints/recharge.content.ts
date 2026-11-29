@@ -225,7 +225,16 @@ export default defineContentScript({
               return;
             }
 
-            // 2. Clear old value first to ensure change detection triggers
+            // 2. Clear old mobile, operator, and circle values to prevent stale reads
+            const staleOpEl = document.querySelector<HTMLInputElement>(
+              'input#operator, input[name="operator"], input[name*="operator" i], input#op, input[name="op"], input#operator_name, input[name="operator_name"], input[placeholder*="Operator" i], input[aria-label*="Operator" i]',
+            );
+            if (staleOpEl) staleOpEl.value = '';
+            const staleCircEl = document.querySelector<HTMLInputElement>(
+              'input#circle, input[name="circle"], input[name*="circle" i], input#circle_name, input[name="circle_name"], input[placeholder*="Circle" i], input[aria-label*="Circle" i]',
+            );
+            if (staleCircEl) staleCircEl.value = '';
+
             mobileInput.focus();
             mobileInput.value = '';
             mobileInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -254,7 +263,8 @@ export default defineContentScript({
             mobileInput.dispatchEvent(new Event('change', { bubbles: true }));
             mobileInput.dispatchEvent(new Event('blur', { bubbles: true }));
 
-            // 4. Poll for portal DOM update of Operator and Circle (up to 4000ms)
+            // 4. Wait briefly for portal AJAX to start, then poll for Operator and Circle (up to 4000ms)
+            await new Promise((r) => setTimeout(r, 350));
             const startTime = Date.now();
             let details = extractPortalOperatorAndCircle(document);
 

@@ -192,7 +192,7 @@ export default function DashboardPage() {
 
   // Telecom Live Operator & Circle Fetch State
   const [isFetchingTelecom, setIsFetchingTelecom] = useState(false);
-  const [_telecomLookupData, setTelecomLookupData] = useState<TelecomLookupResult | null>(null);
+  const [telecomLookupData, setTelecomLookupData] = useState<TelecomLookupResult | null>(null);
   const [_isMerchantOverridden, setIsMerchantOverridden] = useState(false);
 
   // Dynamic QR Code Payment Modal State (When EG Payment balance is insufficient)
@@ -2654,8 +2654,8 @@ export default function DashboardPage() {
                     type="button"
                     onClick={() => {
                       setRechargePortal(portal);
-                      if (rechargeCustomerNo.length === 10) {
-                        queryLiveOperatorFromPortal(rechargeCustomerNo, portal);
+                      if (rechargeCustomerNo.length === 10 && !telecomLookupData) {
+                        queryLiveOperatorFromPortal(rechargeCustomerNo, 'egpayment');
                       }
                     }}
                     className={`flex-1 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
@@ -2722,6 +2722,38 @@ export default function DashboardPage() {
                             •••• {t.customerLast4}
                           </button>
                         ))}
+                    </div>
+                  )}
+                  {/* Live Telecom Lookup Status */}
+                  {isFetchingTelecom && (
+                    <div className="mt-2 px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-between text-xs text-indigo-700 font-medium">
+                      <span className="flex items-center gap-1.5">
+                        <RefreshCw className="w-3 h-3 animate-spin" />
+                        Fetching live operator from EG Payment...
+                      </span>
+                    </div>
+                  )}
+
+                  {telecomLookupData && !isFetchingTelecom && (
+                    <div className="mt-2 flex items-center justify-between text-[11px] text-zinc-500">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            telecomLookupData.isLivePortal ? 'bg-emerald-500' : 'bg-amber-500'
+                          }`}
+                        />
+                        {telecomLookupData.isLivePortal
+                          ? 'Live Portal MNP Verified'
+                          : 'Offline prefix guess (MNP may differ — verify operator)'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => queryLiveOperatorFromPortal(rechargeCustomerNo, 'egpayment')}
+                        className="text-indigo-600 hover:underline font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        <span>Re-fetch</span>
+                      </button>
                     </div>
                   )}
                 </div>

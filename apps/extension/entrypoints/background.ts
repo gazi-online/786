@@ -537,6 +537,16 @@ export default defineBackground(() => {
                       return { ok: false, error: 'Mobile input element not found' };
                     }
 
+                    // Clear stale operator & circle inputs before triggering fresh lookup
+                    const staleOpInput = document.querySelector<HTMLInputElement>(
+                      'input#operator, input[name="operator"], input[name*="operator" i], input#op, input[name="op"], input#operator_name, input[name="operator_name"], input[placeholder*="Operator" i], input[aria-label*="Operator" i]'
+                    );
+                    if (staleOpInput) staleOpInput.value = '';
+                    const staleCircInput = document.querySelector<HTMLInputElement>(
+                      'input#circle, input[name="circle"], input[name*="circle" i], input#circle_name, input[name="circle_name"], input[placeholder*="Circle" i], input[aria-label*="Circle" i]'
+                    );
+                    if (staleCircInput) staleCircInput.value = '';
+
                     input.focus();
                     input.value = '';
                     input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
@@ -672,6 +682,9 @@ export default defineBackground(() => {
 
                       return { operator, circle };
                     }
+
+                    // Allow portal AJAX lookup to initiate before reading DOM
+                    await new Promise((r) => setTimeout(r, 350));
 
                     const startTime = Date.now();
                     let d = readDetails();
