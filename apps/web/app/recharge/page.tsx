@@ -80,8 +80,10 @@ export default function RechargePage() {
   // Live Portal Stats (Regular Balance & Disc Commission)
   const [portalStats, setPortalStats] = useState<{
     simplewallet: { balancePaise: number | null; commissionPaise: number | null; updatedAt: string | null };
+    egpayment: { balancePaise: number | null; commissionPaise: number | null; updatedAt: string | null };
   }>({
     simplewallet: { balancePaise: null, commissionPaise: null, updatedAt: null },
+    egpayment: { balancePaise: null, commissionPaise: null, updatedAt: null },
   });
 
   // Telecom Live Operator & Circle Fetch State
@@ -569,148 +571,191 @@ export default function RechargePage() {
         </div>
       )}
 
-      {/* Main Grid: Left = Form, Right = Terminal & Balance */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 my-6">
-        {/* Left Column: Recharge Form (2 cols wide on desktop) */}
-        <div className="lg:col-span-2 p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-xs space-y-4">
-          <div className="flex items-center gap-2.5 pb-2 border-b border-zinc-100 dark:border-zinc-800">
-            <div className="w-8 h-8 rounded-xl bg-indigo-500/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold">
-              <Zap className="w-4 h-4 fill-current" />
-            </div>
+      {/* Main Two-Panel Recharge Workspace */}
+      <div className="my-6 rounded-2xl overflow-hidden shadow-xl border border-zinc-200/80 dark:border-zinc-800 flex flex-col lg:flex-row">
+        {/* ───── LEFT PANEL (White / Light) ───── */}
+        <div className="flex-1 bg-white p-6 sm:p-8 space-y-5 text-zinc-900">
+          {/* Header */}
+          <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                New Instant Recharge
+              <h2 className="text-xl font-bold text-zinc-900 tracking-tight">
+                New Retailer Recharge
               </h2>
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                Fills and submits portal form automatically in background POS terminal
+              <p className="text-sm text-zinc-500 mt-0.5">
+                Prepaid mobile · {circle} circle
               </p>
             </div>
+            {portalLoggedIn === false && portal === 'simplewallet' && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-semibold">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                Portal Logged Out
+              </span>
+            )}
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Portal Selection */}
+          {/* Portal Switcher Tabs */}
+          <div className="flex rounded-xl border border-zinc-200 overflow-hidden bg-zinc-50">
+            {(['simplewallet', 'egpayment'] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => {
+                  setPortal(p);
+                  if (customerNo.length === 10) {
+                    queryLiveOperatorFromPortal(customerNo, p);
+                  }
+                }}
+                className={`flex-1 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
+                  portal === p
+                    ? 'text-indigo-600 border-b-2 border-indigo-600 bg-white'
+                    : 'text-zinc-500 bg-zinc-50 hover:bg-zinc-100'
+                }`}
+              >
+                {p === 'simplewallet' ? 'SimpleWallet' : 'EG Payment'}
+              </button>
+            ))}
+          </div>
+
+          <form id="recharge-page-form" onSubmit={handleSubmit} className="space-y-5">
+            {/* Customer Mobile Number */}
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                Target Distributor Portal:
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPortal('simplewallet');
-                    if (customerNo.length === 10 && !telecomLookupData) {
-                      queryLiveOperatorFromPortal(customerNo, 'egpayment');
-                    }
-                  }}
-                  className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-all ${portal === 'simplewallet'
-                      ? 'border-indigo-600 bg-indigo-50/60 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                      : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300'
-                    }`}
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-sm font-semibold text-zinc-700">
+                  Customer mobile number
+                </label>
+                <span
+                  className={`text-xs font-mono font-semibold ${
+                    customerNo.length === 10 ? 'text-emerald-600' : 'text-zinc-400'
+                  }`}
                 >
-                  <span className="w-2 h-2 rounded-full bg-blue-500" />
-                  <span>SimpleWallet (simplewallet.in)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPortal('egpayment');
-                    if (customerNo.length === 10) {
-                      queryLiveOperatorFromPortal(customerNo, 'egpayment');
-                    }
-                  }}
-                  className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-all ${portal === 'egpayment'
-                      ? 'border-indigo-600 bg-indigo-50/60 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                      : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300'
-                    }`}
-                >
-                  <span className="w-2 h-2 rounded-full bg-amber-500" />
-                  <span>EG Payment (egpayment.com)</span>
-                </button>
+                  {customerNo.length}/10
+                </span>
+              </div>
+              <div className="flex items-center rounded-xl border-2 border-indigo-500 bg-white px-4 py-3 gap-3 focus-within:ring-2 focus-within:ring-indigo-500/20">
+                <span className="text-sm font-semibold text-zinc-500 shrink-0">+91</span>
+                <input
+                  type="tel"
+                  maxLength={10}
+                  value={customerNo}
+                  onChange={(e) => handleMobileNumberChange(e.target.value)}
+                  placeholder="98765 43210"
+                  className="flex-1 text-2xl font-semibold tracking-widest text-zinc-900 bg-transparent focus:outline-none placeholder:text-zinc-300 min-w-0"
+                  required
+                />
+                {isFetchingTelecom && (
+                  <RefreshCw className="w-4 h-4 text-indigo-500 animate-spin shrink-0" />
+                )}
               </div>
 
-              {/* Target Portal Link for EG Payment */}
-              {portal === 'egpayment' && (
-                <div className="mt-3 p-3 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 text-xs space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400">Target Portal Link:</span>
-                    <a
-                      href="https://egpayment.com/users/recharge/Prepaid"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] text-amber-600 dark:text-amber-400 hover:underline font-mono inline-flex items-center gap-1"
-                    >
-                      <span>recharge/Prepaid</span>
-                      <ArrowUpRight className="w-3 h-3" />
-                    </a>
-                  </div>
-                  <div className="pt-1 flex items-center justify-between text-[11px]">
-                    <span className="text-zinc-500 dark:text-zinc-400">Target Circle:</span>
-                    <span className="font-semibold text-zinc-800 dark:text-zinc-200">{circle}</span>
-                  </div>
+              {/* Recent Contacts from Orders */}
+              {orders.length > 0 && (
+                <div className="flex items-center gap-2 mt-2.5 flex-wrap">
+                  <span className="text-xs text-zinc-400 font-medium">Recent:</span>
+                  {orders
+                    .filter(
+                      (o, idx, arr) =>
+                        arr.findIndex((x) => x.customerLast4 === o.customerLast4 && x.operator === o.operator) === idx,
+                    )
+                    .slice(0, 3)
+                    .map((o) => (
+                      <button
+                        key={o.id}
+                        type="button"
+                        onClick={() => {
+                          setCustomerNo(o.customerLast4.padStart(10, '0'));
+                          const normOp = normalizeOperatorName(o.operator);
+                          if (normOp) {
+                            setOperator(normOp);
+                            setIsMerchantOverridden(true);
+                          }
+                        }}
+                        className="px-3 py-1 rounded-full border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-xs font-mono text-zinc-700 cursor-pointer transition-colors"
+                      >
+                        {o.customerNoMasked} · {o.operator}
+                      </button>
+                    ))}
                 </div>
               )}
 
-              {/* Target Portal Link & Login Sentinel */}
-              {portal === 'simplewallet' && (
-                <div className="mt-3 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800 text-xs space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400">Target Portal Link:</span>
-                    <a
-                      href="https://simplewallet.in/web/MobileRecharge.aspx?mID=822&PID=821"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline font-mono inline-flex items-center gap-1"
+              {/* Live Telecom Lookup Status / Circle Picker */}
+              {isFetchingTelecom && (
+                <div className="mt-2.5 p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200 flex items-center justify-between text-xs text-indigo-900">
+                  <span className="flex items-center gap-2 font-semibold">
+                    <RefreshCw className="w-3.5 h-3.5 text-indigo-600 animate-spin" />
+                    Fetching live operator & circle...
+                  </span>
+                  <span className="text-[11px] font-mono text-indigo-600">Syncing Portal</span>
+                </div>
+              )}
+
+              {telecomLookupData && !isFetchingTelecom && (
+                <div className="mt-2.5 px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200 flex items-center justify-between flex-wrap gap-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="px-2 py-0.5 rounded-md text-[11px] font-bold text-white"
+                      style={{
+                        backgroundColor:
+                          (OPERATOR_METADATA[operator as keyof typeof OPERATOR_METADATA] || OPERATOR_METADATA.AIRTEL)
+                            .brandColor,
+                      }}
                     >
-                      <span>MobileRecharge.aspx</span>
-                      <ArrowUpRight className="w-3 h-3" />
-                    </a>
-                  </div>
-
-                  {/* Live SimpleWallet Regular Balance & Disc Commission */}
-                  <div className="pt-2 border-t border-zinc-200/60 dark:border-zinc-800/60 grid grid-cols-2 gap-2 text-xs">
-                    <div>
-                      <div className="flex items-center gap-1 text-[10px] text-zinc-500 dark:text-zinc-400">
-                        <span>Regular (Wallet)</span>
-                        {portalStats.simplewallet.balancePaise !== null && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        )}
-                      </div>
-                      <span className="font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                        {portalStats.simplewallet.balancePaise !== null
-                          ? formatPaise(portalStats.simplewallet.balancePaise)
-                          : '—'}
+                      {(OPERATOR_METADATA[operator as keyof typeof OPERATOR_METADATA] || OPERATOR_METADATA.AIRTEL).name}
+                    </span>
+                    <span className="flex items-center gap-1 text-zinc-700 font-medium">
+                      <MapPin className="w-3 h-3 text-rose-500" />
+                      {circle}
+                    </span>
+                    {isMerchantOverridden ? (
+                      <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-semibold flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3 text-amber-500" />
+                        Manual
                       </span>
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-1 text-[10px] text-zinc-500 dark:text-zinc-400">
-                        <span>Disc (Commission)</span>
-                        {portalStats.simplewallet.commissionPaise !== null && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        )}
-                      </div>
-                      <span className="font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                        {portalStats.simplewallet.commissionPaise !== null
-                          ? formatPaise(portalStats.simplewallet.commissionPaise)
-                          : '—'}
+                    ) : telecomLookupData?.isLivePortal ? (
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                        Live
                       </span>
-                    </div>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 border border-zinc-200 text-[10px] font-semibold flex items-center gap-1">
+                        <ShieldCheck className="w-3 h-3" />
+                        Auto
+                      </span>
+                    )}
                   </div>
-
-                  {portalLoggedIn === false && (
-                    <div className="pt-1 text-rose-600 dark:text-rose-400 text-[11px] font-semibold flex items-center gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                      <span>Official portal is not logged in! Please log into SimpleWallet before dispatching.</span>
-                    </div>
-                  )}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => queryLiveOperatorFromPortal(customerNo, portal)}
+                      className="text-[11px] text-indigo-600 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      <span>Re-fetch</span>
+                    </button>
+                    <select
+                      value={circle}
+                      onChange={(e) => {
+                        setCircle(e.target.value);
+                        setIsMerchantOverridden(true);
+                      }}
+                      className="text-xs font-medium py-1 px-2 rounded-lg border border-zinc-200 bg-white text-zinc-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      {INDIAN_CIRCLES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               )}
             </div>
 
             {/* Operator Selection */}
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                Mobile Operator:
-              </label>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-semibold text-zinc-700">Operator</span>
+                <span className="text-xs text-zinc-400">Customer-er operator bachun</span>
+              </div>
               <div className="grid grid-cols-4 gap-2">
                 {[
                   { id: 'AIRTEL', name: 'Airtel' },
@@ -725,10 +770,11 @@ export default function RechargePage() {
                       setOperator(op.id);
                       setIsMerchantOverridden(true);
                     }}
-                    className={`p-2 rounded-xl border text-xs font-semibold text-center cursor-pointer transition-all ${operator === op.id
-                        ? 'border-indigo-600 bg-indigo-50/60 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                        : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300'
-                      }`}
+                    className={`py-2.5 rounded-xl border text-sm font-semibold text-center cursor-pointer transition-all ${
+                      operator === op.id
+                        ? 'border-indigo-600 bg-indigo-50 text-indigo-700 shadow-xs'
+                        : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50'
+                    }`}
                   >
                     {op.name}
                   </button>
@@ -736,179 +782,50 @@ export default function RechargePage() {
               </div>
             </div>
 
-            {/* Customer Number & Amount Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                    Mobile Number (10 Digits):
-                  </label>
-                  <span
-                    className={`text-[10px] font-mono font-bold ${customerNo.length === 10
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-zinc-400'
-                      }`}
-                  >
-                    {customerNo.length}/10 digits
-                  </span>
-                </div>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-zinc-400">
-                    +91
-                  </span>
-                  <input
-                    type="tel"
-                    maxLength={10}
-                    value={customerNo}
-                    onChange={(e) => handleMobileNumberChange(e.target.value)}
-                    placeholder="10-digit mobile number"
-                    className="w-full pl-12 pr-10 py-2.5 text-sm font-mono tracking-wider rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    required
-                  />
-                  {isFetchingTelecom && (
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                      <RefreshCw className="w-4 h-4 text-indigo-600 dark:text-indigo-400 animate-spin" />
-                    </div>
-                  )}
-                </div>
-
-                {/* Loading Progress Bar for Telecom Live Portal Lookup */}
-                {isFetchingTelecom && (
-                  <div className="mt-2.5 p-3 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 shadow-sm space-y-2 animate-in fade-in zoom-in-95 duration-200">
-                    <div className="flex items-center justify-between text-xs font-bold text-indigo-950 dark:text-indigo-200">
-                      <span className="flex items-center gap-2">
-                        <span className="relative flex h-2.5 w-2.5">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
-                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-indigo-600 dark:bg-indigo-400"></span>
-                        </span>
-                        Fetching Live Operator & Circle...
-                      </span>
-                      <span className="text-[11px] font-mono text-indigo-600 dark:text-indigo-400 font-semibold flex items-center gap-1">
-                        <RefreshCw className="w-3 h-3 animate-spin" />
-                        Syncing Portal...
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400 flex items-center justify-between">
-                      <span>Official Portal Telemetry</span>
-                      <span className="font-mono text-[10px] text-indigo-600 dark:text-indigo-400">Connecting background tab...</span>
-                    </div>
-                    {/* Animated High-Tech Laser Shimmer Bar */}
-                    <div className="h-2 w-full bg-zinc-200/80 dark:bg-zinc-800 rounded-full overflow-hidden relative">
-                      <div className="h-full bg-gradient-to-r from-blue-600 via-indigo-500 via-violet-500 to-emerald-500 rounded-full w-full animate-pulse" />
-                    </div>
-                  </div>
-                )}
-
-                {/* Auto-Fetched Telecom Card */}
-                {telecomLookupData && !isFetchingTelecom && (
-                  <div className="mt-2.5 p-3 rounded-2xl bg-gradient-to-br from-zinc-50 to-indigo-50/40 dark:from-zinc-900/90 dark:to-indigo-950/20 border border-indigo-200/80 dark:border-indigo-800/60 shadow-xs space-y-2">
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="px-2.5 py-1 rounded-lg text-xs font-black tracking-wide text-white shadow-xs transition-colors"
-                          style={{
-                            backgroundColor:
-                              (OPERATOR_METADATA[operator as keyof typeof OPERATOR_METADATA] || OPERATOR_METADATA.AIRTEL).brandColor,
-                          }}
-                        >
-                          {(OPERATOR_METADATA[operator as keyof typeof OPERATOR_METADATA] || OPERATOR_METADATA.AIRTEL).name}
-                        </span>
-                        <span className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-200/70 dark:bg-zinc-800 text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-                          <MapPin className="w-3 h-3 text-rose-500" />
-                          {circle}
-                        </span>
-                        {isMerchantOverridden ? (
-                          <span className="px-2 py-0.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-[10px] font-bold flex items-center gap-1">
-                            <CheckCircle2 className="w-3 h-3 text-amber-500" />
-                            Merchant Choice Enforced
-                          </span>
-                        ) : telecomLookupData?.isLivePortal ? (
-                          <span className="px-2 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-bold flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                            Official Portal Live
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded-lg bg-zinc-500/10 text-zinc-600 dark:text-zinc-400 border border-zinc-500/20 text-[10px] font-bold flex items-center gap-1">
-                            <ShieldCheck className="w-3 h-3" />
-                            Auto-Detected
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => queryLiveOperatorFromPortal(customerNo, portal)}
-                          title="Re-query official portal live"
-                          className="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
-                        >
-                          <RefreshCw className="w-3 h-3" />
-                          <span>Re-fetch</span>
-                        </button>
-                        <select
-                          value={circle}
-                          onChange={(e) => {
-                            setCircle(e.target.value);
-                            setIsMerchantOverridden(true);
-                          }}
-                          className="text-xs font-semibold py-1 px-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 cursor-pointer focus:ring-2 focus:ring-indigo-500"
-                        >
-                          {INDIAN_CIRCLES.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                )}
+            {/* Amount */}
+            <div>
+              <label className="block text-sm font-semibold text-zinc-700 mb-1.5">Amount</label>
+              <div className="flex items-center rounded-xl border border-zinc-300 bg-white px-4 py-3 gap-2 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20">
+                <span className="text-xl text-zinc-500 font-semibold">₹</span>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="0"
+                  className="flex-1 text-xl font-semibold text-zinc-900 bg-transparent focus:outline-none placeholder:text-zinc-300"
+                  required
+                />
               </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                  Amount (₹):
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-medium text-zinc-400">
-                    ₹
-                  </span>
-                  <input
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    placeholder="299"
-                    className="w-full pl-8 pr-4 py-2.5 text-sm font-semibold rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    required
-                  />
-                </div>
-                {/* Popular Plan Chips */}
-                <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-                  <span className="text-[10px] text-zinc-400 mr-1">Popular:</span>
-                  {['19', '199', '299', '666', '799'].map((amt) => (
-                    <button
-                      key={amt}
-                      type="button"
-                      onClick={() => setAmount(amt)}
-                      className="px-2 py-0.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[11px] font-mono text-zinc-700 dark:text-zinc-300 cursor-pointer transition-colors"
-                    >
-                      ₹{amt}
-                    </button>
-                  ))}
-                </div>
+              {/* Quick Amount Chips */}
+              <div className="flex items-center gap-2 mt-2.5 flex-wrap">
+                {['19', '199', '299', '666', '799'].map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => setAmount(amt)}
+                    className={`px-3.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
+                      amount === amt
+                        ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
+                        : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:bg-zinc-50'
+                    }`}
+                  >
+                    ₹{amt}
+                  </button>
+                ))}
               </div>
             </div>
 
             {/* Duplicate Order Confirmation Warning (409 Guard) */}
             {duplicateWarning && (
-              <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-800 dark:text-amber-300 text-xs space-y-2">
+              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs space-y-2">
                 <div className="flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <div>
                     <p className="font-semibold">Duplicate Recharge Warning</p>
-                    <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">
-                      An identical recharge for this number and amount was created within the last 10 minutes. Please confirm to prevent duplicate charges.
+                    <p className="text-[11px] text-amber-700 mt-0.5">
+                      An identical recharge for this number and amount was created within the last 10 minutes. Please confirm to proceed.
                     </p>
                   </div>
                 </div>
@@ -926,7 +843,7 @@ export default function RechargePage() {
 
             {/* Error Banner */}
             {errorMessage && !duplicateWarning && (
-              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 text-xs flex items-center gap-2">
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs flex items-center gap-2">
                 <XCircle className="w-4 h-4 shrink-0" />
                 <span>{errorMessage}</span>
               </div>
@@ -934,109 +851,207 @@ export default function RechargePage() {
 
             {/* Success Banner */}
             {successMessage && (
-              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-2">
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 text-xs flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>{successMessage}</span>
               </div>
             )}
-
-            {/* Submit Action */}
-            <div className="flex items-center justify-end pt-2">
-              <button
-                type="submit"
-                disabled={
-                  isSubmitting ||
-                  !rechargeEnabled ||
-                  customerNo.length !== 10 ||
-                  !amount ||
-                  (duplicateWarning && !confirmDuplicate)
-                }
-                className="px-6 py-2.5 text-xs font-bold rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-50 text-white shadow-md shadow-indigo-600/20 transition-all flex items-center gap-2 cursor-pointer"
-              >
-                {isSubmitting ? (
-                  <>
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Submitting Order...</span>
-                  </>
-                ) : (
-                  <>
-                    <Zap className="w-3.5 h-3.5 fill-current" />
-                    <span>Dispatch Recharge</span>
-                  </>
-                )}
-              </button>
-            </div>
           </form>
         </div>
 
-        {/* Right Column: Terminal Health & Portal Hub Status */}
-        <div className="space-y-4">
-          <div className="p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-                <Smartphone className="w-4 h-4 text-zinc-500" />
-                Terminal Status
-              </span>
-              <span
-                className={`text-[10px] font-mono px-2 py-0.5 rounded-full border font-semibold ${terminalStatus === 'connected'
-                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-                    : 'bg-zinc-500/10 text-zinc-500 border-zinc-500/20'
-                  }`}
-              >
-                {terminalStatus === 'connected' ? 'Connected' : 'Offline / Waiting'}
-              </span>
-            </div>
-
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Terminal: <strong className="text-zinc-800 dark:text-zinc-200">{terminalLabel}</strong>
+        {/* ───── RIGHT PANEL (Dark Navy) ───── */}
+        <div className="w-full lg:w-80 shrink-0 bg-[#1a1f3a] text-white flex flex-col p-6 sm:p-7 gap-5">
+          {/* Wallet Balance Banner */}
+          <div className="bg-[#252b4a] rounded-2xl p-4">
+            <p className="text-xs text-slate-400 mb-1">
+              Wallet balance · {portal === 'egpayment' ? 'EG Payment' : 'SimpleWallet'}
             </p>
-
-            <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 text-[11px] text-zinc-500 space-y-1">
-              <p>• Polling for orders every 2s</p>
-              <p>• Atomic lease with 60s timeout</p>
-              <p>• AES-256-GCM encrypted PII</p>
-            </div>
-          </div>
-
-          {/* Quick Metrics */}
-          <div className="p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs space-y-2">
-            <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100 block">
-              Today's Automated Sales
-            </span>
-            <p className="text-2xl font-bold font-mono text-zinc-900 dark:text-zinc-50">
-              {formatPaise(totalPaiseToday)}
+            <p className="text-3xl font-bold text-white tracking-tight tabular-nums">
+              {portalStats[portal]?.balancePaise !== null && portalStats[portal]?.balancePaise !== undefined
+                ? `₹${(portalStats[portal].balancePaise! / 100).toLocaleString('en-IN')}`
+                : '—'}
             </p>
-            <span className="text-xs text-zinc-500">
-              {successToday.length} successful automated orders today
-            </span>
+            {portal === 'simplewallet' && portalStats.simplewallet.commissionPaise !== null && (
+              <p className="text-[11px] text-emerald-400 font-medium mt-1 tabular-nums">
+                Disc Commission: {formatPaise(portalStats.simplewallet.commissionPaise)}
+              </p>
+            )}
           </div>
 
-          {/* Portal Direct Launch Links */}
-          <div className="p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs space-y-2">
-            <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100 block">
-              Direct Portal Launch
-            </span>
-            <div className="space-y-1.5">
-              <a
-                href="https://simplewallet.in/web/MobileRecharge.aspx"
-                target="_blank"
-                rel="noreferrer"
-                className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-semibold flex items-center justify-between text-zinc-700 dark:text-zinc-300 transition-colors"
-              >
-                <span>SimpleWallet Recharge</span>
-                <ArrowUpRight className="w-3.5 h-3.5 text-blue-500" />
-              </a>
-              <a
-                href="https://egpayment.com/users/recharge"
-                target="_blank"
-                rel="noreferrer"
-                className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-semibold flex items-center justify-between text-zinc-700 dark:text-zinc-300 transition-colors"
-              >
-                <span>EG Payment Recharge</span>
-                <ArrowUpRight className="w-3.5 h-3.5 text-amber-500" />
-              </a>
+          {/* Summary Card */}
+          <div className="flex-1 space-y-1">
+            <h3 className="text-base font-bold text-white mb-3">Summary</h3>
+            {[
+              {
+                label: 'Number',
+                value:
+                  customerNo.length === 10
+                    ? `+91 ${customerNo.slice(0, 5)} ${customerNo.slice(5)}`
+                    : '—',
+                highlight: customerNo.length === 10,
+              },
+              {
+                label: 'Operator',
+                value: operator
+                  ? operator === 'JIO'
+                    ? 'Jio'
+                    : operator === 'AIRTEL'
+                      ? 'Airtel'
+                      : operator === 'VI'
+                        ? 'Vi'
+                        : 'BSNL'
+                  : '—',
+                highlight: Boolean(operator),
+              },
+              {
+                label: 'Portal',
+                value: portal === 'egpayment' ? 'EG Payment' : 'SimpleWallet',
+                highlight: true,
+              },
+              {
+                label: 'Amount',
+                value: amount ? `₹${parseFloat(amount).toLocaleString('en-IN')}` : '₹0',
+                highlight: Boolean(amount && parseFloat(amount) > 0),
+              },
+            ].map((row) => (
+              <div key={row.label} className="flex items-center justify-between py-2 border-b border-white/5">
+                <span className="text-sm text-slate-400">{row.label}</span>
+                <span className={`text-sm ${row.highlight ? 'text-white font-semibold' : 'text-slate-400'}`}>
+                  {row.value}
+                </span>
+              </div>
+            ))}
+            <div className="flex items-center justify-between py-2">
+              <span className="text-sm text-slate-400">Balance after</span>
+              <span className="text-sm text-white font-semibold tabular-nums">
+                {portalStats[portal]?.balancePaise !== null && portalStats[portal]?.balancePaise !== undefined
+                  ? `₹${(
+                      portalStats[portal].balancePaise! / 100 -
+                      (amount ? parseFloat(amount) || 0 : 0)
+                    ).toLocaleString('en-IN')}`
+                  : '—'}
+              </span>
             </div>
           </div>
+
+          {/* Validation Hint */}
+          <p className="text-xs text-slate-400">
+            {!rechargeEnabled
+              ? 'Automated recharge is disabled in settings.'
+              : customerNo.length < 10
+                ? '10-digit mobile number din.'
+                : !operator
+                  ? 'Operator bachun.'
+                  : !amount || parseFloat(amount) <= 0
+                    ? 'Amount deben.'
+                    : 'Ready to recharge!'}
+          </p>
+
+          {/* Action Buttons */}
+          <div className="space-y-2.5">
+            <button
+              type="submit"
+              form="recharge-page-form"
+              disabled={
+                isSubmitting ||
+                !rechargeEnabled ||
+                customerNo.length !== 10 ||
+                !amount ||
+                parseFloat(amount) <= 0 ||
+                !operator ||
+                (duplicateWarning && !confirmDuplicate)
+              }
+              className="w-full py-3 rounded-2xl bg-[#2d3561] hover:bg-[#3a4480] disabled:opacity-40 text-white font-semibold text-sm transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:cursor-not-allowed"
+            >
+              {isSubmitting ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>Submitting...</span>
+                </>
+              ) : (
+                <span>Review recharge</span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCustomerNo('');
+                setAmount('');
+                setOperator('');
+                setErrorMessage(null);
+                setSuccessMessage(null);
+                setDuplicateWarning(false);
+                setConfirmDuplicate(false);
+                setTelecomLookupData(null);
+                setIsMerchantOverridden(false);
+              }}
+              className="w-full py-3 rounded-2xl border border-white/20 text-white/80 font-semibold text-sm hover:bg-white/5 transition-colors cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Compact Status & Quick Launch Strip */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 my-6">
+        <div className="p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-600 dark:text-zinc-300">
+              <Smartphone className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">Terminal Status</p>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{terminalLabel}</p>
+            </div>
+          </div>
+          <span
+            className={`text-[11px] font-mono px-2.5 py-1 rounded-full border font-semibold ${
+              terminalStatus === 'connected'
+                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                : 'bg-zinc-500/10 text-zinc-500 border-zinc-500/20'
+            }`}
+          >
+            {terminalStatus === 'connected' ? 'Connected' : 'Offline'}
+          </span>
+        </div>
+
+        <div className="p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+              <Zap className="w-4 h-4 fill-current" />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">Today&apos;s Automated Sales</p>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                {successToday.length} successful orders
+              </p>
+            </div>
+          </div>
+          <p className="text-lg font-bold font-mono text-zinc-900 dark:text-zinc-50 tabular-nums">
+            {formatPaise(totalPaiseToday)}
+          </p>
+        </div>
+
+        <div className="p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs flex items-center justify-between gap-2">
+          <a
+            href="https://simplewallet.in/web/MobileRecharge.aspx?mID=822&PID=821"
+            target="_blank"
+            rel="noreferrer"
+            className="flex-1 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-semibold flex items-center justify-between text-zinc-700 dark:text-zinc-300 transition-colors"
+          >
+            <span>SimpleWallet</span>
+            <ArrowUpRight className="w-3.5 h-3.5 text-blue-500" />
+          </a>
+          <a
+            href="https://egpayment.com/users/recharge/Prepaid"
+            target="_blank"
+            rel="noreferrer"
+            className="flex-1 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-semibold flex items-center justify-between text-zinc-700 dark:text-zinc-300 transition-colors"
+          >
+            <span>EG Payment</span>
+            <ArrowUpRight className="w-3.5 h-3.5 text-amber-500" />
+          </a>
         </div>
       </div>
 
