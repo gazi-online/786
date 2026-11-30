@@ -4,6 +4,31 @@ import { transactions } from '@/drizzle/schema';
 import { desc, eq } from 'drizzle-orm';
 import { getTenantSession, canPerformAction } from '@/lib/auth';
 
+function getKolkataDateKey(d: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+}
+
+function getKolkataHour(d: Date): number {
+  const h = parseInt(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      hour12: false,
+    }).format(d),
+    10,
+  );
+  return Number.isNaN(h) ? 0 : h % 24;
+}
+
+function normalizeReportOperator(raw: string): string {
+  const upper = raw.trim().toUpperCase();
+  if (upper.includes('JIO')) return 'Jio';
+  if (upper.includes('AIRTEL')) return 'Airtel';
+  if (upper === 'VI' || upper.includes('VODAFONE') || upper.includes('IDEA')) return 'Vi';
+  if (upper.includes('BSNL')) return 'BSNL';
+  return raw.trim() || 'Other';
+}
+
 const emptyReport = {
   summary: {
     totalVolumePaise: 0,
@@ -148,35 +173,36 @@ export async function GET(req: NextRequest) {
 
     for (const r of rows) {
       const occurred = r.occurredAt instanceof Date ? r.occurredAt : new Date(r.occurredAt);
-      const dateKey = occurred.toISOString().slice(0, 10);
-      const hour = occurred.getHours();
+      const dateKey = getKolkataDateKey(occurred);
+      const hour = getKolkataHour(occurred);
+      const isSuccess = r.status === 'success';
 
-      const dayEntry = salesByDayMap.get(dateKey) || { date: dateKey, volumePaise: 0, count: 0, discountPaise: 0 };
-      dayEntry.volumePaise += r.amountPaise;
-      dayEntry.discountPaise += r.discountPaise;
-      dayEntry.count += 1;
-      salesByDayMap.set(dateKey, dayEntry);
-
-      const serviceEntry = salesByServiceMap.get(r.service) || { service: r.service, volumePaise: 0, count: 0 };
-      serviceEntry.volumePaise += r.amountPaise;
-      serviceEntry.count += 1;
-      salesByServiceMap.set(r.service, serviceEntry);
-
-      const opName = r.serviceName || r.service;
-      const opEntry = salesByOperatorMap.get(opName) || { operator: opName, volumePaise: 0, count: 0 };
-      opEntry.volumePaise += r.amountPaise;
-      opEntry.count += 1;
-      salesByOperatorMap.set(opName, opEntry);
-
-      if (hour >= 0 && hour < 24) {
-        hourlyCounts[hour]!.volumePaise += r.amountPaise;
-        hourlyCounts[hour]!.count += 1;
-      }
-
-      totalVolumePaise += r.amountPaise;
-      totalDiscountPaise += r.discountPaise;
-      if (r.status === 'success') {
+      if (isSuccess) {
         successCount++;
+        totalVolumePaise += r.amountPaise;
+        totalDiscountPaise += r.discountPaise;
+
+        const dayEntry = salesByDayMap.get(dateKey) || { date: dateKey, volumePaise: 0, count: 0, discountPaise: 0 };
+        dayEntry.volumePaise += r.amountPaise;
+        dayEntry.discountPaise += r.discountPaise;
+        dayEntry.count += 1;
+        salesByDayMap.set(dateKey, dayEntry);
+
+        const serviceEntry = salesByServiceMap.get(r.service) || { service: r.service, volumePaise: 0, count: 0 };
+        serviceEntry.volumePaise += r.amountPaise;
+        serviceEntry.count += 1;
+        salesByServiceMap.set(r.service, serviceEntry);
+
+        const opName = normalizeReportOperator(r.serviceName || r.service);
+        const opEntry = salesByOperatorMap.get(opName) || { operator: opName, volumePaise: 0, count: 0 };
+        opEntry.volumePaise += r.amountPaise;
+        opEntry.count += 1;
+        salesByOperatorMap.set(opName, opEntry);
+
+        if (hour >= 0 && hour < 24) {
+          hourlyCounts[hour]!.volumePaise += r.amountPaise;
+          hourlyCounts[hour]!.count += 1;
+        }
       }
     }
 
@@ -191,7 +217,18 @@ export async function GET(req: NextRequest) {
 
     const peakHourStr = `${peakHourIndex.toString().padStart(2, '0')}:00`;
     const successRateStr = rows.length > 0 ? `${((successCount / rows.length) * 100).toFixed(1)}%` : '0%';
-    const avgTxnPaise = rows.length > 0 ? Math.round(totalVolumePaise / rows.length) : 0;
+    const avgTxnPaise = successCount > 0 ? Math.round(totalVolumePaise / successCount) : 0;
+
+    const sortedDays = Array.from(salesByDayMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+    let vsPreviousPeriodPct = '0%';
+    if (sortedDays.length >= 2) {
+      const latest = sortedDays[sortedDays.length - 1]!.volumePaise;
+      const prev = sortedDays[sortedDays.length - 2]!.volumePaise;
+      if (prev > 0) {
+        const pct = Math.round(((latest - prev) / prev) * 100);
+        vsPreviousPeriodPct = `${pct >= 0 ? '+' : ''}${pct}%`;
+      }
+    }
 
     const report = {
       summary: {
@@ -201,11 +238,11 @@ export async function GET(req: NextRequest) {
         successRate: successRateStr,
         avgTxnPaise,
         peakHour: peakHourStr,
-        vsPreviousPeriodPct: '+0%',
+        vsPreviousPeriodPct,
       },
-      salesByDay: Array.from(salesByDayMap.values()).sort((a, b) => a.date.localeCompare(b.date)),
+      salesByDay: sortedDays,
       salesByService: Array.from(salesByServiceMap.values()),
-      salesByOperator: Array.from(salesByOperatorMap.values()),
+      salesByOperator: Array.from(salesByOperatorMap.values()).sort((a, b) => b.volumePaise - a.volumePaise),
       salesByHour: hourlyCounts,
     };
 
