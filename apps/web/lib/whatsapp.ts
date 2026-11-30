@@ -304,8 +304,6 @@ export function notifyCustomerWhatsAppReceipt(
     const shopPhoneClean = rawShopPhone.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
 
     const lines = [
-      '🎉 রিচার্জ সম্পন্ন হয়েছে',
-      '',
       '✅ আপনার মোবাইল রিচার্জ সফল হয়েছে।',
       '',
       `📱 নম্বর: ${digits}`,
