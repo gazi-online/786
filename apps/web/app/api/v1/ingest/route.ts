@@ -173,6 +173,15 @@ export async function POST(req: NextRequest) {
 
   // 5. Execute upsert in DB if connected, or memory fallback
   let response: IngestResponse;
+  const newlyInsertedUnmatchedRows: Array<{
+    source: string;
+    txnId: string;
+    customerNo: string;
+    serviceName: string;
+    amountPaise: number;
+    status: string;
+    statusRaw: string;
+  }> = [];
   const pendingCustomerReceipts: Array<{
     transactionId: string;
     orderId?: string | undefined;
@@ -284,6 +293,18 @@ export async function POST(req: NextRequest) {
               status: resolvedStatus,
               occurredAt: new Date(row.occurredAt),
             });
+
+            if (!reconcileResult.alreadySubmitted) {
+              newlyInsertedUnmatchedRows.push({
+                source: row.source,
+                txnId: row.txnId,
+                customerNo: row.customerNo,
+                serviceName: row.serviceName,
+                amountPaise: row.amountPaise,
+                status: resolvedStatus,
+                statusRaw: row.statusRaw || resolvedStatus,
+              });
+            }
 
             if (
               resolvedStatus === 'success' &&
@@ -523,10 +544,10 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  if (response.inserted > 0 && data.rows.length > 0) {
+  if (newlyInsertedUnmatchedRows.length > 0) {
     const portalLabel = portal === 'egpayment' ? 'EG Payment' : 'SimpleWallet';
-    if (response.inserted === 1) {
-      const r = data.rows[0]!;
+    if (newlyInsertedUnmatchedRows.length === 1) {
+      const r = newlyInsertedUnmatchedRows[0]!;
       notifyMerchantWhatsApp(
         [
           `🔔 নতুন ট্রানজ্যাকশন (${portalLabel})`,
@@ -539,7 +560,7 @@ export async function POST(req: NextRequest) {
       );
     } else {
       notifyMerchantWhatsApp(
-        `🔔 ${response.inserted}টি নতুন ট্রানজ্যাকশন সিঙ্ক হয়েছে (${portalLabel})।`,
+        `🔔 ${newlyInsertedUnmatchedRows.length}টি নতুন ট্রানজ্যাকশন সিঙ্ক হয়েছে (${portalLabel})।`,
       );
     }
   }

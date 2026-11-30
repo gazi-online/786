@@ -329,6 +329,12 @@ export function notifyCustomerWhatsAppReceipt(
           const dedupe = await checkRateLimit(dedupeKey, 1, 86400);
           if (!dedupe.success) return;
         }
+        const custDedupe = await checkRateLimit(
+          `wa:customer-receipt:cust:${params.tenantId}:${digits}:${params.amountPaise}`,
+          1,
+          120,
+        );
+        if (!custDedupe.success) return;
 
         const result = await sendWhatsAppMessage({
           phone: digits,

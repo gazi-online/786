@@ -44,7 +44,10 @@ export async function reconcileTransactionWithRechargeOrder(
           eq(rechargeOrders.customerNoHash, txn.customerNoHash),
           eq(rechargeOrders.amountPaise, txn.amountPaise),
           isNull(rechargeOrders.matchedTransactionId),
-          sql`${rechargeOrders.status} IN ('submitting', 'submitted', 'unknown')`,
+          sql`(
+            ${rechargeOrders.status} IN ('submitting', 'submitted', 'unknown')
+            OR (${rechargeOrders.status} = 'success' AND ${rechargeOrders.createdAt} >= NOW() - INTERVAL '30 minutes')
+          )`,
         ),
       )
       .orderBy(rechargeOrders.createdAt)
@@ -80,6 +83,26 @@ export async function reconcileTransactionWithRechargeOrder(
         matched: true,
         orderId: order.id,
         orderStatus: order.status,
+      };
+    }
+
+    // If order already reached 'success' via extension before ingest ran, just link matchedTransactionId
+    if (order.status === 'success') {
+      await tx
+        .update(rechargeOrders)
+        .set({
+          matchedTransactionId: txn.id,
+          reconciledAt: order.reconciledAt || now,
+          updatedAt: now,
+        })
+        .where(eq(rechargeOrders.id, order.id));
+
+      await tx.execute(sql`RELEASE SAVEPOINT sp_reconcile`).catch(() => {});
+      return {
+        matched: true,
+        orderId: order.id,
+        orderStatus: 'success',
+        alreadySubmitted: true,
       };
     }
 
@@ -136,7 +159,9 @@ export async function reconcileTransactionWithRechargeOrder(
       matched: true,
       orderId: order.id,
       orderStatus: targetOrderStatus,
-      alreadySubmitted: order.status === 'submitted' || Boolean(order.submittedAt),
+      alreadySubmitted:
+        order.status === 'submitted' ||
+        Boolean(order.submittedAt),
     };
   } catch {
     await tx.execute(sql`ROLLBACK TO SAVEPOINT sp_reconcile`).catch(() => {});
