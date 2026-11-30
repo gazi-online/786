@@ -74,6 +74,7 @@ export default function RechargePage() {
   const [ordersLimit, setOrdersLimit] = useState<number>(10);
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<RechargeOrder | null>(null);
 
   // Settings & Terminal Status State
   const [rechargeEnabled, setRechargeEnabled] = useState(true);
@@ -581,20 +582,20 @@ export default function RechargePage() {
 
       {/* Main Two-Panel Recharge Workspace */}
       <div className="my-6 rounded-2xl overflow-hidden shadow-xl border border-zinc-200/80 dark:border-zinc-800 flex flex-col lg:flex-row">
-        {/* ───── LEFT PANEL (White / Light) ───── */}
-        <div className="flex-1 bg-white p-6 sm:p-8 space-y-5 text-zinc-900">
+        {/* ───── LEFT PANEL (White / Light, Dark Mode aware) ───── */}
+        <div className="flex-1 bg-white dark:bg-zinc-900 p-6 sm:p-8 space-y-5 text-zinc-900 dark:text-zinc-100">
           {/* Header */}
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-xl font-bold text-zinc-900 tracking-tight">
+              <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-50 tracking-tight">
                 New Retailer Recharge
               </h2>
-              <p className="text-sm text-zinc-500 mt-0.5">
+              <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
                 Prepaid mobile · {circle} circle
               </p>
             </div>
             {portalLoggedIn === false && portal === 'simplewallet' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-semibold">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900 text-xs font-semibold">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                 Portal Logged Out
               </span>
@@ -602,7 +603,7 @@ export default function RechargePage() {
           </div>
 
           {/* Portal Switcher Tabs */}
-          <div className="flex rounded-xl border border-zinc-200 overflow-hidden bg-zinc-50">
+          <div className="flex rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden bg-zinc-50 dark:bg-zinc-950">
             {(['simplewallet', 'egpayment'] as const).map((p) => (
               <button
                 key={p}
@@ -610,13 +611,13 @@ export default function RechargePage() {
                 onClick={() => {
                   setPortal(p);
                   if (customerNo.length === 10) {
-                    queryLiveOperatorFromPortal(customerNo, p);
+                    queryLiveOperatorFromPortal(customerNo, 'egpayment');
                   }
                 }}
                 className={`flex-1 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
                   portal === p
-                    ? 'text-indigo-600 border-b-2 border-indigo-600 bg-white'
-                    : 'text-zinc-500 bg-zinc-50 hover:bg-zinc-100'
+                    ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600 dark:border-indigo-400 bg-white dark:bg-zinc-900'
+                    : 'text-zinc-500 dark:text-zinc-400 bg-zinc-50 dark:bg-zinc-950 hover:bg-zinc-100 dark:hover:bg-zinc-900/60'
                 }`}
               >
                 {p === 'simplewallet' ? 'SimpleWallet' : 'EG Payment'}
@@ -628,26 +629,26 @@ export default function RechargePage() {
             {/* Customer Mobile Number */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-sm font-semibold text-zinc-700">
+                <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                   Customer mobile number
                 </label>
                 <span
                   className={`text-xs font-mono font-semibold ${
-                    customerNo.length === 10 ? 'text-emerald-600' : 'text-zinc-400'
+                    customerNo.length === 10 ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-400'
                   }`}
                 >
                   {customerNo.length}/10
                 </span>
               </div>
-              <div className="flex items-center rounded-xl border-2 border-indigo-500 bg-white px-4 py-3 gap-3 focus-within:ring-2 focus-within:ring-indigo-500/20">
-                <span className="text-sm font-semibold text-zinc-500 shrink-0">+91</span>
+              <div className="flex items-center rounded-xl border-2 border-indigo-500 bg-white dark:bg-zinc-950 px-4 py-3 gap-3 focus-within:ring-2 focus-within:ring-indigo-500/20">
+                <span className="text-sm font-semibold text-zinc-500 dark:text-zinc-400 shrink-0">+91</span>
                 <input
                   type="tel"
                   maxLength={10}
                   value={customerNo}
                   onChange={(e) => handleMobileNumberChange(e.target.value)}
                   placeholder="98765 43210"
-                  className="flex-1 text-2xl font-semibold tracking-widest text-zinc-900 bg-transparent focus:outline-none placeholder:text-zinc-300 min-w-0"
+                  className="flex-1 text-2xl font-semibold tracking-widest text-zinc-900 dark:text-zinc-50 bg-transparent focus:outline-none placeholder:text-zinc-300 dark:placeholder:text-zinc-700 min-w-0"
                   required
                 />
                 {isFetchingTelecom && (
@@ -779,7 +780,7 @@ export default function RechargePage() {
             {/* Operator Selection */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-semibold text-zinc-700">Operator</span>
+                <span className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">Operator</span>
                 <span className="text-xs text-zinc-400">Select customer operator</span>
               </div>
               <div className="grid grid-cols-4 gap-2">
@@ -798,8 +799,8 @@ export default function RechargePage() {
                     }}
                     className={`py-2.5 rounded-xl border text-sm font-semibold text-center cursor-pointer transition-all ${
                       operator === op.id
-                        ? 'border-indigo-600 bg-indigo-50 text-indigo-700 shadow-xs'
-                        : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50'
+                        ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                        : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800/60'
                     }`}
                   >
                     {op.name}
@@ -810,9 +811,9 @@ export default function RechargePage() {
 
             {/* Amount */}
             <div>
-              <label className="block text-sm font-semibold text-zinc-700 mb-1.5">Amount</label>
-              <div className="flex items-center rounded-xl border border-zinc-300 bg-white px-4 py-3 gap-2 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20">
-                <span className="text-xl text-zinc-500 font-semibold">₹</span>
+              <label className="block text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Amount</label>
+              <div className="flex items-center rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-4 py-3 gap-2 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20">
+                <span className="text-xl text-zinc-500 dark:text-zinc-400 font-semibold">₹</span>
                 <input
                   type="number"
                   min="1"
@@ -820,7 +821,7 @@ export default function RechargePage() {
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="0"
-                  className="flex-1 text-xl font-semibold text-zinc-900 bg-transparent focus:outline-none placeholder:text-zinc-300"
+                  className="flex-1 text-xl font-semibold text-zinc-900 dark:text-zinc-50 bg-transparent focus:outline-none placeholder:text-zinc-300 dark:placeholder:text-zinc-700"
                   required
                 />
               </div>
@@ -833,8 +834,8 @@ export default function RechargePage() {
                     onClick={() => setAmount(amt)}
                     className={`px-3.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
                       amount === amt
-                        ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                        : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:bg-zinc-50'
+                        ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300'
+                        : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800/60'
                     }`}
                   >
                     ₹{amt}
@@ -1126,7 +1127,11 @@ export default function RechargePage() {
                     const isActionNeeded = order.status === 'needs_manual_action';
 
                     return (
-                      <tr key={order.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/30 transition-colors">
+                      <tr
+                        key={order.id}
+                        onClick={() => setSelectedOrder(order)}
+                        className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/30 transition-colors cursor-pointer"
+                      >
                         <td className="py-2.5 px-3 whitespace-nowrap">
                           {isQueued && (
                             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-zinc-500/10 text-zinc-600 dark:text-zinc-400 border border-zinc-500/20">
@@ -1208,7 +1213,7 @@ export default function RechargePage() {
                           {formatKolkataDate(order.createdAt)}
                         </td>
 
-                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           {order.failureCode === 'logged_out' && (
                             <a
                               href={order.source === 'simplewallet' ? 'https://simplewallet.in/web/MobileRecharge.aspx?mID=822&PID=821' : 'https://egpayment.com/users/recharge/Prepaid'}
@@ -1305,6 +1310,106 @@ export default function RechargePage() {
           </div>
         )}
       </div>
+
+      {/* ==================================================== */}
+      {/* ORDER DETAILS MODAL (Mobile-Friendly Failure & SMS Inspection) */}
+      {/* ==================================================== */}
+      {selectedOrder && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setSelectedOrder(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100">Order Details</h3>
+                <span className="font-mono text-[11px] text-zinc-400">{selectedOrder.id}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedOrder(null)}
+                className="p-1.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <span className="text-zinc-400 block">Target Number</span>
+                <span className="font-mono font-semibold text-zinc-900 dark:text-zinc-100">
+                  {selectedOrder.customerNoMasked}
+                </span>
+              </div>
+              <div>
+                <span className="text-zinc-400 block">Operator · Portal</span>
+                <span className="font-semibold text-zinc-900 dark:text-zinc-100 capitalize">
+                  {selectedOrder.operator} · {selectedOrder.source}
+                </span>
+              </div>
+              <div>
+                <span className="text-zinc-400 block">Amount</span>
+                <span className="font-bold text-base text-zinc-900 dark:text-zinc-100 tabular-nums">
+                  {formatPaise(selectedOrder.amountPaise)}
+                </span>
+              </div>
+              <div>
+                <span className="text-zinc-400 block">Status</span>
+                <span className="font-semibold uppercase text-zinc-900 dark:text-zinc-100">
+                  {selectedOrder.status}
+                </span>
+              </div>
+              <div className="col-span-2">
+                <span className="text-zinc-400 block">Created</span>
+                <span className="text-zinc-700 dark:text-zinc-300">
+                  {formatKolkataDate(selectedOrder.createdAt)}
+                </span>
+              </div>
+
+              {(selectedOrder.failureCode || selectedOrder.failureDetail) && (
+                <div className="col-span-2 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300 space-y-0.5">
+                  <span className="font-semibold block">
+                    Failure{selectedOrder.failureCode ? ` (${selectedOrder.failureCode})` : ''}
+                  </span>
+                  <p className="text-[11px]">{selectedOrder.failureDetail || 'Order failed on portal'}</p>
+                </div>
+              )}
+
+              <div className="col-span-2">
+                <span className="text-zinc-400 block mb-1">Customer WhatsApp Receipt</span>
+                {selectedOrder.receiptStatus === 'sent' ? (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 text-xs font-semibold">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>
+                      SMS Sent ✓
+                      {selectedOrder.receiptSentAt ? ` · ${formatKolkataDate(selectedOrder.receiptSentAt)}` : ''}
+                    </span>
+                  </span>
+                ) : selectedOrder.receiptStatus === 'failed' ? (
+                  <div className="p-2.5 rounded-lg bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20 text-xs space-y-0.5">
+                    <div className="font-semibold flex items-center gap-1.5">
+                      <XCircle className="w-3.5 h-3.5 text-rose-500" />
+                      <span>SMS Failed</span>
+                    </div>
+                    {selectedOrder.receiptError && (
+                      <p className="text-[11px] opacity-90">{selectedOrder.receiptError}</p>
+                    )}
+                  </div>
+                ) : (
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                    No delivery log recorded yet.
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ==================================================== */}
       {/* EG PAYMENT CONFIRM NUMBER & AMOUNT MODAL WITH M-PIN */}
