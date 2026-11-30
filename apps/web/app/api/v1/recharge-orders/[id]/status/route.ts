@@ -201,10 +201,6 @@ export async function POST(req: NextRequest, context: RouteContext) {
             order.id,
             `✅ রিচার্জ সফল হয়েছে: ${order.operator} ₹${order.amountPaise / 100} (••••${order.customerLast4}) — SUCCESS`,
           );
-        } else if (!alreadySubmittedOrNotified) {
-          notifyMerchantWhatsApp(
-            `WalletSync: ${order.operator} ₹${order.amountPaise / 100} (••••${order.customerLast4}) recharge ${nextStatus.toUpperCase()}.`,
-          );
         }
 
         if (!alreadySubmittedOrNotified) {

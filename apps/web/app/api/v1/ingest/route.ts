@@ -544,23 +544,40 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  if (newlyInsertedUnmatchedRows.length > 0) {
+  const terminalInsertedRows = newlyInsertedUnmatchedRows.filter(
+    (r) => r.status === 'success' || r.status === 'failed' || r.status === 'refunded',
+  );
+  if (terminalInsertedRows.length > 0) {
     const portalLabel = portal === 'egpayment' ? 'EG Payment' : 'SimpleWallet';
-    if (newlyInsertedUnmatchedRows.length === 1) {
-      const r = newlyInsertedUnmatchedRows[0]!;
-      notifyMerchantWhatsApp(
-        [
-          `🔔 নতুন ট্রানজ্যাকশন (${portalLabel})`,
-          `📱 নম্বর: ${r.customerNo}`,
-          `📶 অপারেটর: ${r.serviceName}`,
-          `💰 টাকা: ₹${Math.round(r.amountPaise / 100)}`,
-          `📌 স্ট্যাটাস: ${r.statusRaw || r.status}`,
-          `🆔 Txn: ${r.txnId}`,
-        ].join('\n'),
-      );
+    if (terminalInsertedRows.length === 1) {
+      const r = terminalInsertedRows[0]!;
+      if (r.status === 'success') {
+        notifyMerchantSuccessWhatsApp(
+          `txn:${r.source}:${r.txnId}`,
+          [
+            `✅ রিচার্জ সফল হয়েছে (${portalLabel})`,
+            `📱 নম্বর: ${r.customerNo}`,
+            `📶 অপারেটর: ${r.serviceName}`,
+            `💰 টাকা: ₹${Math.round(r.amountPaise / 100)}`,
+            `📌 স্ট্যাটাস: ${r.statusRaw || r.status}`,
+            `🆔 Txn: ${r.txnId}`,
+          ].join('\n'),
+        );
+      } else {
+        notifyMerchantWhatsApp(
+          [
+            `⚠️ রিচার্জ ${r.status.toUpperCase()} (${portalLabel})`,
+            `📱 নম্বর: ${r.customerNo}`,
+            `📶 অপারেটর: ${r.serviceName}`,
+            `💰 টাকা: ₹${Math.round(r.amountPaise / 100)}`,
+            `📌 স্ট্যাটাস: ${r.statusRaw || r.status}`,
+            `🆔 Txn: ${r.txnId}`,
+          ].join('\n'),
+        );
+      }
     } else {
       notifyMerchantWhatsApp(
-        `🔔 ${newlyInsertedUnmatchedRows.length}টি নতুন ট্রানজ্যাকশন সিঙ্ক হয়েছে (${portalLabel})।`,
+        `🔔 ${terminalInsertedRows.length}টি ট্রানজ্যাকশন সম্পন্ন হয়েছে (${portalLabel})।`,
       );
     }
   }
