@@ -46,6 +46,14 @@ interface ReportData {
 
 const COLORS = ['#2563eb', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4'];
 
+const CHART_TOOLTIP_STYLE: React.CSSProperties = {
+  backgroundColor: '#18181b',
+  border: '1px solid #27272a',
+  borderRadius: '0.75rem',
+  color: '#f4f4f5',
+  fontSize: '12px',
+};
+
 export default function ReportsPage() {
   const { t } = useI18n();
   const [data, setData] = useState<ReportData | null>(null);
@@ -96,10 +104,11 @@ export default function ReportsPage() {
           </a>
           <button
             onClick={loadReports}
-            className="p-2 text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            disabled={loading}
+            className="p-2 text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
             title={t.common.refresh}
           >
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>
@@ -157,7 +166,13 @@ export default function ReportsPage() {
               <p className="text-xl sm:text-2xl font-bold tracking-tight mt-1 text-zinc-900 dark:text-zinc-100 tabular-nums">
                 {formatPaise(data.summary.totalVolumePaise)}
               </p>
-              <span className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 block">
+              <span
+                className={`text-[11px] mt-1 block ${
+                  data.summary.vsPreviousPeriodPct.trim().startsWith('-')
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-emerald-600 dark:text-emerald-400'
+                }`}
+              >
                 {data.summary.vsPreviousPeriodPct} {t.reports.vsPreviousPeriod}
               </span>
             </div>
@@ -168,7 +183,9 @@ export default function ReportsPage() {
                 {formatPaise(data.summary.totalDiscountPaise)}
               </p>
               <span className="text-[11px] text-zinc-500 mt-1 block">
-                Average 1.5% margin
+                {data.summary.totalVolumePaise > 0
+                  ? `${((data.summary.totalDiscountPaise / data.summary.totalVolumePaise) * 100).toFixed(2)}% net margin`
+                  : '0% margin'}
               </span>
             </div>
 
@@ -178,7 +195,7 @@ export default function ReportsPage() {
                 {formatPaise(data.summary.avgTxnPaise)}
               </p>
               <span className="text-[11px] text-zinc-500 mt-1 block">
-                Across {data.summary.totalCount} transactions
+                {data.summary.totalCount} txns · {data.summary.successRate} success
               </span>
             </div>
 
@@ -211,6 +228,8 @@ export default function ReportsPage() {
                       tickFormatter={(val) => `₹${(val / 100).toFixed(0)}`}
                     />
                     <Tooltip
+                      contentStyle={CHART_TOOLTIP_STYLE}
+                      itemStyle={{ color: '#f4f4f5' }}
                       formatter={(val: unknown) => [`₹${(Number(val ?? 0) / 100).toFixed(2)}`, 'Volume']}
                     />
                     <Bar dataKey="volumePaise" fill="#2563eb" radius={[4, 4, 0, 0]} />
@@ -235,6 +254,8 @@ export default function ReportsPage() {
                       tickFormatter={(val) => `₹${(val / 100).toFixed(0)}`}
                     />
                     <Tooltip
+                      contentStyle={CHART_TOOLTIP_STYLE}
+                      itemStyle={{ color: '#f4f4f5' }}
                       formatter={(val: unknown) => [`₹${(Number(val ?? 0) / 100).toFixed(2)}`, 'Volume']}
                     />
                     <Line
@@ -267,8 +288,12 @@ export default function ReportsPage() {
                       stroke="#a1a1aa"
                       tickFormatter={(val) => `₹${(val / 100).toFixed(0)}`}
                     />
-                    <YAxis dataKey="operator" type="category" tick={{ fontSize: 11 }} stroke="#a1a1aa" width={70} />
-                    <Tooltip formatter={(val: unknown) => [`₹${(Number(val ?? 0) / 100).toFixed(2)}`, 'Volume']} />
+                    <YAxis dataKey="operator" type="category" tick={{ fontSize: 11 }} stroke="#a1a1aa" width={95} />
+                    <Tooltip
+                      contentStyle={CHART_TOOLTIP_STYLE}
+                      itemStyle={{ color: '#f4f4f5' }}
+                      formatter={(val: unknown) => [`₹${(Number(val ?? 0) / 100).toFixed(2)}`, 'Volume']}
+                    />
                     <Bar dataKey="volumePaise" fill="#8b5cf6" radius={[0, 4, 4, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -299,7 +324,11 @@ export default function ReportsPage() {
                         <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length] || '#2563eb'} />
                       ))}
                     </Pie>
-                    <Tooltip formatter={(val: unknown) => [`₹${(Number(val ?? 0) / 100).toFixed(2)}`, 'Volume']} />
+                    <Tooltip
+                      contentStyle={CHART_TOOLTIP_STYLE}
+                      itemStyle={{ color: '#f4f4f5' }}
+                      formatter={(val: unknown) => [`₹${(Number(val ?? 0) / 100).toFixed(2)}`, 'Volume']}
+                    />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
