@@ -23,6 +23,7 @@ export interface EgPaymentRechargeOrderParams {
   mPin?: string;
   onFormFilled?: (fields: { mobile: string; operator: string; circle?: string; amount: string }) => void;
   onQrCodeDetected?: (qrData: { qrDataUrl: string; amountText?: string | undefined; timerText?: string | undefined }) => void;
+  onSetAmountMainWorld?: (rupees: string) => Promise<void>;
   waitForPaymentCompletion?: boolean;
   paymentWaitTimeoutMs?: number;
 }
@@ -1476,6 +1477,10 @@ export async function executeEgPaymentRecharge(
           $(inp).val(rupees).trigger('input').trigger('change').trigger('keyup');
         }
       } catch { }
+    }
+
+    if (order.onSetAmountMainWorld) {
+      await order.onSetAmountMainWorld(rupees).catch(() => {});
     }
     return amtInput;
   };

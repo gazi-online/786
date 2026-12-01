@@ -461,6 +461,71 @@ export default defineBackground(() => {
         return true;
       }
 
+      if (message.type === 'EG_MAIN_WORLD_FILL_AMOUNT' && sender.tab?.id && chrome.scripting?.executeScript) {
+        const tabId = sender.tab.id;
+        const rupees = String(message.rupees || '');
+        (async () => {
+          try {
+            await chrome.scripting.executeScript({
+              target: { tabId },
+              world: 'MAIN',
+              args: [rupees],
+              func: (val: string) => {
+                const candidates: HTMLInputElement[] = [];
+                const direct = Array.from(
+                  document.querySelectorAll<HTMLInputElement>(
+                    'input#amount, input[name="amount"], input[name*="amount" i], input[id*="amount" i], input[placeholder*="amount" i]'
+                  )
+                );
+                for (const el of direct) {
+                  const p = (el.placeholder || '').toLowerCase();
+                  if (!p.includes('search') && !p.includes('filter')) candidates.push(el);
+                }
+                for (const host of Array.from(document.querySelectorAll('ion-input'))) {
+                  const sr = host.shadowRoot;
+                  const inner = (sr?.querySelector('input') || host.querySelector('input')) as HTMLInputElement | null;
+                  if (inner && ((inner.placeholder || '').toLowerCase().includes('amount') || (inner.name || '').toLowerCase().includes('amount'))) {
+                    if (!candidates.includes(inner)) candidates.push(inner);
+                  }
+                }
+                const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+                for (const inp of candidates) {
+                  inp.focus();
+                  const prev = inp.value;
+                  if (setter) setter.call(inp, val);
+                  else inp.value = val;
+                  try {
+                    const tracker = (inp as any)._valueTracker;
+                    if (tracker) tracker.setValue(prev === val ? '' : prev);
+                  } catch {}
+                  inp.dispatchEvent(new InputEvent('input', { data: val, inputType: 'insertText', bubbles: true, composed: true }));
+                  inp.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+                  inp.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+                  inp.dispatchEvent(new Event('blur', { bubbles: true, composed: true }));
+                  try {
+                    const $ = (window as any).$ || (window as any).jQuery;
+                    if ($) $(inp).val(val).trigger('input').trigger('change').trigger('keyup').trigger('blur');
+                  } catch {}
+                  try {
+                    const ion = inp.closest('ion-input') || (inp.getRootNode && (inp.getRootNode() as any).host);
+                    if (ion && ion.tagName === 'ION-INPUT') {
+                      (ion as any).value = val;
+                      ion.dispatchEvent(new CustomEvent('ionInput', { detail: { value: val }, bubbles: true, composed: true }));
+                      ion.dispatchEvent(new CustomEvent('ionChange', { detail: { value: val }, bubbles: true, composed: true }));
+                    }
+                  } catch {}
+                }
+              },
+            });
+            sendResponse({ ok: true });
+          } catch (err) {
+            console.warn('[WalletSync EG MainWorld] Amount fill failed:', err);
+            sendResponse({ ok: false });
+          }
+        })();
+        return true;
+      }
+
       if (message.type === 'LOOKUP_OPERATOR_ON_PORTAL') {
         // EG Payment is our designated live telecom lookup provider for all portals (including SimpleWallet)
         const portal = 'egpayment';

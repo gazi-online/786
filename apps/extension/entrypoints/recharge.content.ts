@@ -355,6 +355,12 @@ export default defineContentScript({
                     expectedPayablePaise: (order as any).expectedPayablePaise,
                     dryRun: (order as any).dryRun,
                     waitForPaymentCompletion: true,
+                    onSetAmountMainWorld: async (rupees) => {
+                      await chrome.runtime.sendMessage({
+                        type: 'EG_MAIN_WORLD_FILL_AMOUNT',
+                        rupees,
+                      }).catch(() => {});
+                    },
                     onQrCodeDetected: (qrData) => {
                       chrome.storage.local.get(['activeRechargeOrder']).then((res) => {
                         const prev = (res?.activeRechargeOrder as any) || {};
