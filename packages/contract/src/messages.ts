@@ -24,10 +24,10 @@ export function isAllowedPortalHistoryUrl(rawUrl?: string | null): boolean {
       return true;
     }
 
-    // egpayment.com: origin egpayment.com or www.egpayment.com, path starts with /users/recharge_history
+    // egpayment.com: origin egpayment.com or www.egpayment.com, path starts with /users/recharge_history or /users/recharge
     if (
       (hostname === 'egpayment.com' || hostname === 'www.egpayment.com') &&
-      pathname.startsWith('/users/recharge_history')
+      (pathname.startsWith('/users/recharge_history') || pathname.startsWith('/users/recharge'))
     ) {
       return true;
     }
