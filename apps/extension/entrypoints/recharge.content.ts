@@ -6,6 +6,7 @@ import {
   findEgPaymentMobileInput,
   findRechargeRowInTable,
   parseEgPayment,
+  extractEgPaymentBalancePaise,
   parseMobileRechargeRows,
   parseSimpleWalletHeaderStats,
   selectOperatorCard,
@@ -35,6 +36,19 @@ export default defineContentScript({
 
     const isEgPaymentPortal = window.location.hostname.includes('egpayment.com');
     let lastEgSignature = '';
+    let lastEgBalance: number | null = null;
+
+    function triggerEgBalanceRefresh() {
+      if (!isEgPaymentPortal) return;
+      try {
+        const loaderBtn = document.getElementById('balanceLoader');
+        if (loaderBtn && !loaderBtn.querySelector('.spinner-border')) {
+          loaderBtn.click();
+        }
+      } catch {
+        // ignore
+      }
+    }
 
     async function syncEgPaymentHistorySilently(forceSend = false) {
       if (!isEgPaymentPortal) return null;
@@ -46,13 +60,39 @@ export default defineContentScript({
         if (!res.ok) return null;
         const html = await res.text();
         const result = parseEgPayment(html);
-        if (result.ok && result.rows.length > 0) {
-          const sig = `${result.rows.length}:${result.rows
-            .slice(0, 5)
-            .map((r) => `${r.txnId}_${r.status}`)
-            .join(',')}`;
-          if (forceSend || sig !== lastEgSignature) {
-            lastEgSignature = sig;
+        if (result.ok) {
+          if (result.balancePaise === null) {
+            result.balancePaise = extractEgPaymentBalancePaise(
+              document,
+              (() => {
+                try {
+                  return window.localStorage.getItem('walletBalance');
+                } catch {
+                  return null;
+                }
+              })(),
+            );
+          }
+
+          const sig =
+            result.rows.length > 0
+              ? `${result.rows.length}:${result.rows
+                  .slice(0, 5)
+                  .map((r) => `${r.txnId}_${r.status}`)
+                  .join(',')}`
+              : '';
+          const balanceChanged =
+            result.balancePaise !== null && result.balancePaise !== lastEgBalance;
+          const rowsChanged = result.rows.length > 0 && sig !== lastEgSignature;
+          const shouldSend =
+            (result.rows.length > 0 || result.balancePaise !== null) &&
+            (forceSend || rowsChanged || balanceChanged);
+
+          if (shouldSend) {
+            if (sig) lastEgSignature = sig;
+            if (result.balancePaise !== null) {
+              lastEgBalance = result.balancePaise;
+            }
             chrome.runtime.sendMessage({
               type: 'CONTENT_PARSED_PAGE',
               result,
@@ -67,12 +107,18 @@ export default defineContentScript({
 
     if (isEgPaymentPortal) {
       setTimeout(() => {
+        triggerEgBalanceRefresh();
+      }, 500);
+      setTimeout(() => {
         void syncEgPaymentHistorySilently();
-      }, 1500);
+      }, 1800);
       setInterval(() => {
         chrome.storage.local.get(['isPaused'], (res: { isPaused?: boolean }) => {
           if (!res?.isPaused) {
-            void syncEgPaymentHistorySilently();
+            triggerEgBalanceRefresh();
+            setTimeout(() => {
+              void syncEgPaymentHistorySilently();
+            }, 1200);
           }
         });
       }, 45000);
@@ -182,6 +228,15 @@ export default defineContentScript({
     chrome.runtime.onMessage.addListener((rawMessage, sender, sendResponse) => {
       // Handle TRIGGER_PARSE sync request
       if (rawMessage && typeof rawMessage === 'object' && (rawMessage as { type?: string }).type === 'TRIGGER_PARSE') {
+        if (isEgPaymentPortal) {
+          (async () => {
+            triggerEgBalanceRefresh();
+            await new Promise((r) => setTimeout(r, 800));
+            const result = await syncEgPaymentHistorySilently(true);
+            sendResponse({ result });
+          })();
+          return true;
+        }
         try {
           const liveRows = parseMobileRechargeRows(document);
           const headerStats = parseSimpleWalletHeaderStats(document);

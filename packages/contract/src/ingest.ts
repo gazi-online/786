@@ -10,6 +10,7 @@ export type PageTotals = z.infer<typeof PageTotalsSchema>;
 export const IngestRequestSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   deviceId: z.string().uuid(),
+  source: z.enum(['simplewallet', 'egpayment']).optional(),
   parserVersion: z.string().min(1),
   capturedAt: z.string().datetime({ offset: true }),
   balancePaise: z.number().int().nonnegative().nullable().optional().default(null),

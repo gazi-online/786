@@ -143,7 +143,16 @@ function findAmountInput(doc: Document): HTMLInputElement | null {
 }
 
 function findSubmitButton(doc: Document): HTMLElement | null {
+  const formBtn = doc.querySelector<HTMLElement>('#rechargeForm button.rechargeBtn, #rechargeForm button[type="submit"], #rechargeForm input[type="submit"]');
+  if (formBtn && isElementVisible(formBtn)) return formBtn;
+
   const buttons = Array.from(doc.querySelectorAll<HTMLElement>('button, input[type="submit"], a.btn'));
+  const visibleSubmitBtn = buttons.find((b) => {
+    const text = (b.textContent || (b as HTMLInputElement).value || '').trim();
+    return isElementVisible(b) && (/^submit$/i.test(text) || /proceed\s*to\s*recharge/i.test(text));
+  });
+  if (visibleSubmitBtn) return visibleSubmitBtn;
+
   const submitBtn = buttons.find((b) => {
     const text = (b.textContent || (b as HTMLInputElement).value || '').trim();
     return /^submit$/i.test(text) || /proceed\s*to\s*recharge/i.test(text);
@@ -576,11 +585,14 @@ export function safeClickElement(el: HTMLElement): void {
   try {
     el.dispatchEvent(new MouseEvent('mousedown', opts));
     el.dispatchEvent(new MouseEvent('mouseup', opts));
-    el.dispatchEvent(new MouseEvent('click', opts));
   } catch { }
 
   try {
-    el.click();
+    if (typeof el.click === 'function') {
+      el.click();
+    } else {
+      el.dispatchEvent(new MouseEvent('click', opts));
+    }
   } catch {
     try {
       el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));

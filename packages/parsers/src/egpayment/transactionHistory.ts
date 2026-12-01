@@ -195,12 +195,7 @@ export function parseEgPayment(html: string): ParseResult {
   }
 
   // Balance extraction if present
-  const balanceEl = doc.getElementById('walletBalance');
-  let balancePaise: number | null = null;
-  if (balanceEl && balanceEl.textContent) {
-    const bMatch = balanceEl.textContent.match(/([0-9,.]+)/);
-    if (bMatch && bMatch[1]) balancePaise = Math.round(parseFloat(bMatch[1].replace(/,/g, '')) * 100);
-  }
+  const balancePaise = extractEgPaymentBalancePaise(doc);
 
   return {
     ok: true,
@@ -214,4 +209,29 @@ export function parseEgPayment(html: string): ParseResult {
     },
     rows,
   };
+}
+
+/**
+ * Extracts EG Payment wallet balance in paise from DOM `#walletBalance` or `localStorage.walletBalance`.
+ */
+export function extractEgPaymentBalancePaise(
+  doc: Document,
+  storageBalanceRaw?: string | null,
+): number | null {
+  const candidates = [
+    doc.getElementById('walletBalance')?.textContent,
+    storageBalanceRaw,
+  ];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const cleaned = raw.replace(/,/g, '').trim();
+    const bMatch = cleaned.match(/([0-9]+(?:\.[0-9]+)?)/);
+    if (bMatch && bMatch[1]) {
+      const val = parseFloat(bMatch[1]);
+      if (!Number.isNaN(val)) {
+        return Math.round(val * 100);
+      }
+    }
+  }
+  return null;
 }

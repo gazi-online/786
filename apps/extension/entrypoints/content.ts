@@ -1,6 +1,7 @@
 import { defineContentScript } from 'wxt/sandbox';
 import {
   parse,
+  extractEgPaymentBalancePaise,
   attemptAutoClick,
   MIN_AUTO_CLICK_INTERVAL_SECONDS,
 } from '@walletsync/parsers';
@@ -48,7 +49,18 @@ export default defineContentScript({
         });
         if (!res.ok) return null;
         const html = await res.text();
-        return parse(html);
+        const result = parse(html, 'egpayment');
+        if (result.ok && result.balancePaise === null) {
+          try {
+            result.balancePaise = extractEgPaymentBalancePaise(
+              document,
+              window.localStorage.getItem('walletBalance'),
+            );
+          } catch {
+            // ignore storage errors
+          }
+        }
+        return result;
       } catch {
         return null;
       }

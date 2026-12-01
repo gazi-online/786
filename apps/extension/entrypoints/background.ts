@@ -185,6 +185,7 @@ export default defineBackground(() => {
     const ingestPayload: IngestRequest = {
       schemaVersion: SCHEMA_VERSION,
       deviceId: storage.deviceId!,
+      source: result.source,
       parserVersion: result.parserVersion,
       capturedAt: result.capturedAt,
       balancePaise: result.balancePaise,

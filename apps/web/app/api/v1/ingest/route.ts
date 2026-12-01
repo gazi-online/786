@@ -404,7 +404,7 @@ export async function POST(req: NextRequest) {
       }
 
       const accepted = inserted + updated + unchanged;
-      const portalName = data.rows[0]?.source || 'simplewallet';
+      const portalName = data.source || data.rows[0]?.source || 'simplewallet';
 
       await tx.insert(syncEvents).values({
         tenantId: device!.tenantId,
@@ -501,7 +501,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Broadcast live SSE event to connected dashboard clients (M4)
-  const portal = data.rows[0]?.source || 'simplewallet';
+  const portal = data.source || data.rows[0]?.source || 'simplewallet';
   if (data.balancePaise !== null || data.commissionPaise !== null) {
     broadcastSseEvent('portal_stats.updated', {
       portal,
