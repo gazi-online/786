@@ -171,11 +171,19 @@ function findSubmitButton(doc: Document): HTMLElement | null {
 }
 
 function findMPinModal(doc: Document): { pinInput: HTMLInputElement; confirmBtn: HTMLElement } | null {
+  const directModal = doc.getElementById('confirmModal');
+  const directPin = doc.getElementById('mpin') as HTMLInputElement | null;
+  const directConfirm = doc.getElementById('confirmBtn');
+  if (directModal && directPin && directConfirm && isElementVisible(directModal)) {
+    return { pinInput: directPin, confirmBtn: directConfirm };
+  }
+
   const dialogs = Array.from(
-    doc.querySelectorAll('.modal.show, .modal.in, .modal, div[role="dialog"], .dialog, .popup, body > div'),
+    doc.querySelectorAll<HTMLElement>('.modal.show, .modal.in, .modal, div[role="dialog"], .dialog, .popup, body > div'),
   );
 
   for (const dlg of dialogs) {
+    if (!isElementVisible(dlg)) continue;
     const text = dlg.textContent || '';
     if (text.includes('Confirm Number & Amount') || text.includes('M Pin') || text.includes('Digit M Pin')) {
       let pinInput = dlg.querySelector<HTMLInputElement>(
@@ -184,11 +192,10 @@ function findMPinModal(doc: Document): { pinInput: HTMLInputElement; confirmBtn:
       if (!pinInput) {
         pinInput = dlg.querySelector<HTMLInputElement>('input');
       }
-      const btns = Array.from(dlg.querySelectorAll<HTMLElement>('button, a, input[type="button"], input[type="submit"], [role="button"], div, span'));
-      const confirmBtn = btns.find((b) => {
-        const bText = (b.textContent || (b as HTMLInputElement).value || '').trim().toUpperCase();
-        return bText === 'CONFIRM' || bText.includes('CONFIRM');
-      });
+      const btns = Array.from(dlg.querySelectorAll<HTMLElement>('button, a, input[type="button"], input[type="submit"], [role="button"]'));
+      const confirmBtn =
+        btns.find((b) => (b.textContent || (b as HTMLInputElement).value || '').trim().toUpperCase() === 'CONFIRM') ||
+        btns.find((b) => (b.textContent || (b as HTMLInputElement).value || '').trim().toUpperCase().includes('CONFIRM'));
 
       if (pinInput && confirmBtn) {
         return { pinInput, confirmBtn };
@@ -1858,6 +1865,18 @@ export async function executeEgPaymentRecharge(
       failureCode: outcomeResult.message?.includes('M-Pin') ? 'invalid_mpin' : 'portal_error',
       failureDetail: outcomeResult.message || 'Official portal error occurred',
     };
+  }
+
+  if (!isTestEnv && !outcomeResult) {
+    const stillMPinModal = findMPinModal(doc);
+    if (stillMPinModal) {
+      return {
+        ok: false,
+        status: 'needs_manual_action',
+        failureCode: 'portal_error',
+        failureDetail: 'EG Payment M-Pin confirmation modal stayed open without submitting.',
+      };
+    }
   }
 
   return {
