@@ -7,6 +7,7 @@ import {
   findRechargeRowInTable,
   parseEgPayment,
   extractEgPaymentBalancePaise,
+  EG_VERSION,
   parseMobileRechargeRows,
   parseSimpleWalletHeaderStats,
   selectOperatorCard,
@@ -16,6 +17,7 @@ import {
   validateContentMessage,
   type PortalRechargeResultMessage,
   type ContentParsedPageMessage,
+  type ParseResult,
 } from '@walletsync/contract';
 
 export default defineContentScript({
@@ -52,28 +54,54 @@ export default defineContentScript({
 
     async function syncEgPaymentHistorySilently(forceSend = false) {
       if (!isEgPaymentPortal) return null;
-      try {
-        const res = await fetch('https://egpayment.com/users/recharge_history', {
-          credentials: 'include',
-          cache: 'no-store',
-        });
-        if (!res.ok) return null;
-        const html = await res.text();
-        const result = parseEgPayment(html);
-        if (result.ok) {
-          if (result.balancePaise === null) {
-            result.balancePaise = extractEgPaymentBalancePaise(
-              document,
-              (() => {
-                try {
-                  return window.localStorage.getItem('walletBalance');
-                } catch {
-                  return null;
-                }
-              })(),
-            );
+      const liveBalance = extractEgPaymentBalancePaise(
+        document,
+        (() => {
+          try {
+            return window.localStorage.getItem('walletBalance');
+          } catch {
+            return null;
           }
+        })(),
+      );
 
+      try {
+        let parsed: ParseResult | null = null;
+        try {
+          const res = await fetch('https://egpayment.com/users/recharge_history', {
+            credentials: 'include',
+            cache: 'no-store',
+          });
+          if (res.ok) {
+            const html = await res.text();
+            const candidate = parseEgPayment(html);
+            if (candidate.ok) {
+              parsed = candidate;
+            }
+          }
+        } catch {
+          // ignore fetch error and fall back to balance-only sync if available
+        }
+
+        const result: ParseResult | null = parsed
+          ? {
+              ...parsed,
+              balancePaise: parsed.balancePaise ?? liveBalance,
+            }
+          : liveBalance !== null
+            ? {
+                ok: true,
+                source: 'egpayment',
+                parserVersion: EG_VERSION,
+                capturedAt: new Date().toISOString(),
+                balancePaise: liveBalance,
+                commissionPaise: null,
+                pageTotals: { amountPaise: 0 },
+                rows: [],
+              }
+            : null;
+
+        if (result && result.ok) {
           const sig =
             result.rows.length > 0
               ? `${result.rows.length}:${result.rows
