@@ -115,7 +115,30 @@ function findAmountInput(doc: Document): HTMLInputElement | null {
     return isElementVisible(el);
   });
 
-  return allAmountInputs[0] || byId || byName || null;
+  if (allAmountInputs[0]) return allAmountInputs[0];
+
+  // Search inside custom elements or shadow roots (e.g. ion-input)
+  const customEls = Array.from(doc.querySelectorAll('ion-input, ion-item, .form-group, div'));
+  for (const el of customEls) {
+    if (el.shadowRoot) {
+      const shadowInput = el.shadowRoot.querySelector<HTMLInputElement>(
+        'input.native-input, input[placeholder*="Amount" i], input',
+      );
+      if (shadowInput && isElementVisible(shadowInput)) return shadowInput;
+    }
+    const inner = el.querySelector<HTMLInputElement>('input.native-input, input[type="number"], input[type="tel"]');
+    if (
+      inner &&
+      isElementVisible(inner) &&
+      (inner.placeholder?.toLowerCase().includes('amount') ||
+        inner.name?.toLowerCase().includes('amount') ||
+        inner.id?.toLowerCase().includes('amount'))
+    ) {
+      return inner;
+    }
+  }
+
+  return byId || byName || null;
 }
 
 function findSubmitButton(doc: Document): HTMLElement | null {
@@ -1379,25 +1402,44 @@ export async function executeEgPaymentRecharge(
       try {
         inp.select();
       } catch { }
-      inp.value = '';
 
-      try {
-        const nativeSetter = Object.getOwnPropertyDescriptor(
-          doc.defaultView?.HTMLInputElement?.prototype || Object.getPrototypeOf(inp),
-          'value',
-        )?.set;
-        if (nativeSetter) {
-          nativeSetter.call(inp, rupees);
-        } else {
-          inp.value = rupees;
+      // Try trusted browser text insertion first (updates React/Angular/Vue/Ionic/jQuery models across worlds)
+      let insertedViaExec = false;
+      if (!isTest && typeof doc.execCommand === 'function') {
+        try {
+          doc.execCommand('selectAll', false);
+          insertedViaExec = doc.execCommand('insertText', false, rupees) && inp.value === rupees;
+        } catch {
+          insertedViaExec = false;
         }
-      } catch {
-        inp.value = rupees;
       }
 
-      try {
-        inp.setAttribute('value', rupees);
-      } catch { }
+      if (!insertedViaExec) {
+        const prevVal = inp.value;
+        try {
+          const nativeSetter = Object.getOwnPropertyDescriptor(
+            doc.defaultView?.HTMLInputElement?.prototype || Object.getPrototypeOf(inp),
+            'value',
+          )?.set;
+          if (nativeSetter) {
+            nativeSetter.call(inp, rupees);
+          } else {
+            inp.value = rupees;
+          }
+        } catch {
+          inp.value = rupees;
+        }
+
+        // Reset React _valueTracker if present so React recognizes the change
+        try {
+          const tracker = (inp as unknown as { _valueTracker?: { setValue: (v: string) => void } })._valueTracker;
+          if (tracker) tracker.setValue(prevVal === rupees ? '' : prevVal);
+        } catch { }
+
+        try {
+          inp.setAttribute('value', rupees);
+        } catch { }
+      }
 
       try {
         inp.dispatchEvent(new InputEvent('input', { data: rupees, inputType: 'insertText', bubbles: true, composed: true, cancelable: true }));
@@ -1415,6 +1457,17 @@ export async function executeEgPaymentRecharge(
       }
       inp.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
       inp.dispatchEvent(new Event('blur', { bubbles: true, composed: true }));
+
+      // Trigger Ionic <ion-input> if present
+      try {
+        const rootHost = inp.getRootNode && (inp.getRootNode() as { host?: HTMLElement }).host;
+        const ionParent = inp.closest('ion-input') || (rootHost && rootHost.tagName === 'ION-INPUT' ? rootHost : null);
+        if (ionParent) {
+          (ionParent as unknown as { value: string }).value = rupees;
+          ionParent.dispatchEvent(new CustomEvent('ionInput', { detail: { value: rupees }, bubbles: true, composed: true }));
+          ionParent.dispatchEvent(new CustomEvent('ionChange', { detail: { value: rupees }, bubbles: true, composed: true }));
+        }
+      } catch { }
 
       try {
         const win = doc.defaultView as any;
