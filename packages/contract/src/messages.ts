@@ -194,6 +194,12 @@ export const LookupOperatorOnPortalMessageSchema = z.object({
 });
 export type LookupOperatorOnPortalMessage = z.infer<typeof LookupOperatorOnPortalMessageSchema>;
 
+export const EgMainWorldFillAmountMessageSchema = z.object({
+  type: z.literal('EG_MAIN_WORLD_FILL_AMOUNT'),
+  rupees: z.string().regex(/^\d{1,6}$/),
+});
+export type EgMainWorldFillAmountMessage = z.infer<typeof EgMainWorldFillAmountMessageSchema>;
+
 export const BackgroundMessageSchema = z.discriminatedUnion('type', [
   ContentParsedPageMessageSchema,
   ContentParserErrorMessageSchema,
@@ -204,6 +210,7 @@ export const BackgroundMessageSchema = z.discriminatedUnion('type', [
   PortalRechargeResultMessageSchema,
   DispatchRechargeNowMessageSchema,
   LookupOperatorOnPortalMessageSchema,
+  EgMainWorldFillAmountMessageSchema,
 ]);
 export type BackgroundMessage = z.infer<typeof BackgroundMessageSchema>;
 
@@ -289,7 +296,7 @@ export function validateBackgroundMessage(
   }
 
   // Content script messages from recharge runner
-  if (msg.type === 'PORTAL_RECHARGE_RESULT') {
+  if (msg.type === 'PORTAL_RECHARGE_RESULT' || msg.type === 'EG_MAIN_WORLD_FILL_AMOUNT') {
     if (!sender.tab || !sender.tab.url) {
       return { ok: false, reason: 'missing_tab_url' };
     }
