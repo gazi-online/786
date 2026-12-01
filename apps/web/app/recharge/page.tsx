@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AppLayout } from '@/components/AppLayout';
 import { useI18n } from '@/lib/i18n-context';
 import { formatPaise, formatKolkataDate } from '@/lib/i18n';
+import { getClientCache, setClientCache } from '@/lib/client-cache';
 import {
   Zap,
   Clock,
@@ -203,7 +204,9 @@ export default function RechargePage() {
       const res = await fetch('/api/v1/recharge-orders');
       if (res.ok) {
         const data = await res.json();
-        setOrders(data.orders || []);
+        const nextOrders = data.orders || [];
+        setOrders(nextOrders);
+        setClientCache('recharge_orders', nextOrders);
       }
     } catch {
       // offline fallback
@@ -223,7 +226,11 @@ export default function RechargePage() {
       if (syncRes && syncRes.ok) {
         const syncData = await syncRes.json();
         if (syncData.portalStats) {
-          setPortalStats((prev) => ({ ...prev, ...syncData.portalStats }));
+          setPortalStats((prev) => {
+            const next = { ...prev, ...syncData.portalStats };
+            setClientCache('portal_stats', next);
+            return next;
+          });
         }
       }
 
@@ -257,6 +264,18 @@ export default function RechargePage() {
   const hasInFlightOrders = orders.some(
     (o) => o.status === 'queued' || o.status === 'claimed' || o.status === 'submitting',
   );
+
+  useEffect(() => {
+    const cachedOrders = getClientCache<RechargeOrder[]>('recharge_orders');
+    if (cachedOrders && cachedOrders.length > 0) {
+      setOrders(cachedOrders);
+      setLoadingOrders(false);
+    }
+    const cachedStats = getClientCache<typeof portalStats>('portal_stats');
+    if (cachedStats) {
+      setPortalStats((prev) => ({ ...prev, ...cachedStats }));
+    }
+  }, []);
 
   useEffect(() => {
     fetchOrders();
