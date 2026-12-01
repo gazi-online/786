@@ -50,9 +50,16 @@ function isElementVisible(el: HTMLElement): boolean {
   if (!el) return false;
   try {
     const view = el.ownerDocument?.defaultView || (typeof window !== 'undefined' ? window : null);
-    const style = view?.getComputedStyle ? view.getComputedStyle(el) : null;
-    if (style && (style.display === 'none' || style.visibility === 'hidden')) {
-      return false;
+    let cur: HTMLElement | null = el;
+    while (cur && cur.nodeType === 1) {
+      if (cur.hidden || cur.getAttribute?.('aria-hidden') === 'true') {
+        return false;
+      }
+      const style = view?.getComputedStyle ? view.getComputedStyle(cur) : null;
+      if (style && (style.display === 'none' || style.visibility === 'hidden')) {
+        return false;
+      }
+      cur = cur.parentElement;
     }
   } catch {
     // ignore
@@ -293,15 +300,7 @@ export function findQRCodeDetails(
         t.includes('scan the qr')) &&
       isElementVisible(el)
     );
-  }) || allNodes.find((el) => {
-    const t = (el.textContent || '').toLowerCase();
-    return (
-      t.includes('payment processing') ||
-      t.includes('order expring in') ||
-      t.includes('order expiring in') ||
-      t.includes('scan the qr')
-    );
-  }) || doc.body;
+  });
 
   if (!qrContainer) return null;
 
@@ -331,14 +330,10 @@ export function findQRCodeDetails(
     );
   };
 
-  // 1. Look for genuine QR Image (must have QR indicators or full QR data URL, NOT a logo/spinner)
-  const imgs = Array.from(qrContainer.querySelectorAll<HTMLImageElement>('img'));
-  const allImgs = [
-    ...imgs,
-    ...allNodes.filter((n): n is HTMLImageElement => n.tagName?.toLowerCase() === 'img'),
-  ];
+  // 1. Look for genuine QR Image inside visible qrContainer (must have QR indicators or full QR data URL, NOT a logo/spinner)
+  const allImgs = Array.from(qrContainer.querySelectorAll<HTMLImageElement>('img'));
   const qrImg = allImgs.find((img) => {
-    if (isExcludedImage(img)) return false;
+    if (!isElementVisible(img) || isExcludedImage(img)) return false;
 
     const src = (img.src || '').toLowerCase();
     const alt = (img.alt || '').toLowerCase();
@@ -380,10 +375,11 @@ export function findQRCodeDetails(
     }
   }
 
-  // 2. Look for Canvas QR
+  // 2. Look for Canvas QR inside visible qrContainer
   if (!qrDataUrl) {
-    const canvases = allNodes.filter((n): n is HTMLCanvasElement => n.tagName?.toLowerCase() === 'canvas');
+    const canvases = Array.from(qrContainer.querySelectorAll<HTMLCanvasElement>('canvas'));
     for (const canvas of canvases) {
+      if (!isElementVisible(canvas)) continue;
       try {
         if ((canvas.width > 50 && canvas.height > 50) || canvas.clientWidth > 50) {
           const data = canvas.toDataURL('image/png');
@@ -398,10 +394,11 @@ export function findQRCodeDetails(
     }
   }
 
-  // 3. Look for SVG QR (ensure it has QR matrix paths/rects, not just a simple icon)
+  // 3. Look for SVG QR inside visible qrContainer (ensure it has QR matrix paths/rects, not just a simple icon)
   if (!qrDataUrl) {
-    const svgs = allNodes.filter((n): n is HTMLElement & SVGElement => n.tagName?.toLowerCase() === 'svg');
+    const svgs = Array.from(qrContainer.querySelectorAll<HTMLElement & SVGElement>('svg'));
     for (const svg of svgs) {
+      if (!isElementVisible(svg)) continue;
       if ((svg.clientWidth > 80 || svg.getAttribute('width')) && !svg.classList.contains('lucide')) {
         const rects = svg.querySelectorAll('rect, path');
         if (rects.length > 5) {
@@ -1665,7 +1662,7 @@ export async function executeEgPaymentRecharge(
 
   // 10. Check Outcome: Insufficient Balance (Process Transaction / QR) vs Success vs Error
   const isTestEnv = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
-  const outcomeWaitTimeout = isTestEnv ? 400 : 8000;
+  const outcomeWaitTimeout = isTestEnv ? 400 : 15000;
 
   let outcomeResult = await waitForElement(() => {
     // Priority 1: Check for "Process Transaction" pay button (Image 1)
