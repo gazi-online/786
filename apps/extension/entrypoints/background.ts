@@ -15,7 +15,11 @@ import {
   type ParseResult,
   validateBackgroundMessage,
 } from '@walletsync/contract';
-import { parse } from '@walletsync/parsers';
+import {
+  parse,
+  parseEgPaymentApiHistory,
+  type EgPaymentApiHistoryItem,
+} from '@walletsync/parsers';
 
 const ALARM_NAME = 'walletsync_poll_alarm';
 const HEARTBEAT_ALARM_NAME = 'walletsync_heartbeat_alarm';
@@ -124,9 +128,22 @@ export default defineBackground(() => {
           if (response && response.result) {
             await handleParseResult(response.result, storage);
             parsedAnyTab = true;
+            continue;
           }
         } catch {
-          // Tab might not be loaded yet or inactive
+          // Tab might not have a content script (e.g. egpayment.com/users/home)
+        }
+
+        if (tab.url?.includes('egpayment.com')) {
+          const egState = await fetchEgPaymentStateFromTab(tab.id);
+          if (egState.ok) {
+            const balPaise = parseRupeesToPaise(egState.earnings);
+            const parsed = parseEgPaymentApiHistory(egState.historyData, balPaise);
+            if (parsed.ok && (parsed.rows.length > 0 || parsed.balancePaise !== null)) {
+              await handleParseResult(parsed, storage);
+              parsedAnyTab = true;
+            }
+          }
         }
       }
     }
@@ -332,7 +349,107 @@ export default defineBackground(() => {
   // Dedicated tabs opened by background dispatcher (never closes user working tabs)
   const dedicatedTabIds = new Set<number>();
 
-  function isEgPaymentRechargeUrl(url: string | undefined): boolean {
+  function parseRupeesToPaise(raw: string | null | undefined): number | null {
+  if (!raw) return null;
+  const cleaned = String(raw).replace(/,/g, '').trim();
+  const m = cleaned.match(/([0-9]+(?:\.[0-9]+)?)/);
+  if (!m || !m[1]) return null;
+  const num = parseFloat(m[1]);
+  return Number.isFinite(num) ? Math.round(num * 100) : null;
+}
+
+async function fetchEgPaymentStateFromTab(tabId: number): Promise<{
+  ok: boolean;
+  earnings: string | null;
+  historyData: EgPaymentApiHistoryItem[];
+}> {
+  if (!chrome.scripting?.executeScript) {
+    return { ok: false, earnings: null, historyData: [] };
+  }
+  try {
+    const results = await chrome.scripting.executeScript({
+      target: { tabId },
+      world: 'MAIN',
+      func: async () => {
+        const w = window as unknown as {
+          site_data?: { api_url?: string };
+          authData?: string;
+        };
+        const apiUrl = w.site_data?.api_url || 'https://paybyapis.com/mobile';
+        const authData = w.authData;
+        if (!authData) {
+          return {
+            ok: false,
+            earnings: localStorage.getItem('walletBalance'),
+            historyData: [] as unknown[],
+          };
+        }
+
+        const headers = {
+          Auth: authData,
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        };
+
+        let earnings: string | null = localStorage.getItem('walletBalance');
+        let historyData: unknown[] = [];
+
+        const [balRes, histRes] = await Promise.all([
+          fetch(`${apiUrl}/fetchBalance`, {
+            method: 'POST',
+            headers,
+            body: 'news=yes',
+          }).catch(() => null),
+          fetch(`${apiUrl}/rechargeHistory`, {
+            method: 'POST',
+            headers,
+            body: 'page=1',
+          }).catch(() => null),
+        ]);
+
+        if (balRes && balRes.ok) {
+          try {
+            const balJson = (await balRes.json()) as { success?: number; data?: string };
+            if (balJson?.success === 1 && balJson.data) {
+              const parsedBal = JSON.parse(balJson.data) as { earnings?: string | number };
+              if (parsedBal?.earnings !== undefined && parsedBal?.earnings !== null) {
+                earnings = String(parsedBal.earnings);
+                localStorage.setItem('walletBalance', earnings);
+                const el = document.getElementById('walletBalance');
+                if (el) el.textContent = earnings;
+              }
+            }
+          } catch {
+            // ignore JSON parse error
+          }
+        }
+
+        if (histRes && histRes.ok) {
+          try {
+            const histJson = (await histRes.json()) as { success?: number; data?: string };
+            if (histJson?.success === 1 && histJson.data) {
+              const parsedHist = JSON.parse(histJson.data) as { history_data?: unknown[] };
+              if (Array.isArray(parsedHist?.history_data)) {
+                historyData = parsedHist.history_data;
+              }
+            }
+          } catch {
+            // ignore JSON parse error
+          }
+        }
+
+        return { ok: true, earnings, historyData };
+      },
+    });
+    const res = results?.[0]?.result as
+      | { ok: boolean; earnings: string | null; historyData: EgPaymentApiHistoryItem[] }
+      | undefined;
+    return res || { ok: false, earnings: null, historyData: [] };
+  } catch {
+    return { ok: false, earnings: null, historyData: [] };
+  }
+}
+
+function isEgPaymentRechargeUrl(url: string | undefined): boolean {
     if (!url) return false;
     const clean = url.toLowerCase();
     return (
@@ -459,6 +576,15 @@ export default defineBackground(() => {
           }
           sendResponse({ success: true, isPaused });
         });
+        return true;
+      }
+
+      if (message.type === 'EG_MAIN_WORLD_FETCH_STATE' && sender.tab?.id && chrome.scripting?.executeScript) {
+        const tabId = sender.tab.id;
+        (async () => {
+          const state = await fetchEgPaymentStateFromTab(tabId);
+          sendResponse(state);
+        })();
         return true;
       }
 

@@ -235,3 +235,98 @@ export function extractEgPaymentBalancePaise(
   }
   return null;
 }
+
+export interface EgPaymentApiHistoryItem {
+  order_id?: string | number;
+  request_time?: number | string;
+  amount?: number | string;
+  final_charge?: number | string;
+  status?: string;
+  operator_name?: string;
+  number?: string;
+  operator_ref?: string | null;
+  recharge_type?: string;
+}
+
+/**
+ * Converts raw `history_data` items from `https://paybyapis.com/mobile/rechargeHistory`
+ * into a standard `ParseResult` for WalletSync Live Transaction Stream.
+ */
+export function parseEgPaymentApiHistory(
+  historyData: EgPaymentApiHistoryItem[],
+  balancePaise: number | null,
+): ParseResult {
+  const rows: IngestTransaction[] = [];
+  let totalPaise = 0;
+
+  for (const item of historyData) {
+    const txnId = item.order_id !== undefined && item.order_id !== null ? String(item.order_id).trim() : '';
+    if (!txnId) continue;
+
+    const amountRupees = Number(item.amount ?? 0);
+    const amountPaise = Number.isFinite(amountRupees) ? Math.round(amountRupees * 100) : 0;
+
+    const statusRaw = String(item.status || 'SUCCESS').trim();
+    const status = mapStatus(statusRaw);
+
+    let discountPaise = 0;
+    if (status === 'success' || status === 'pending') {
+      const finalCharge = Number(item.final_charge ?? amountRupees);
+      if (Number.isFinite(finalCharge)) {
+        discountPaise = Math.max(0, Math.round((amountRupees - finalCharge) * 100));
+      }
+    }
+    const discountPct = amountPaise > 0 ? Math.round((discountPaise / amountPaise) * 10000) / 100 : 0;
+
+    const tsSec = Number(item.request_time);
+    const occurredAt =
+      Number.isFinite(tsSec) && tsSec > 0
+        ? new Date(tsSec * 1000).toISOString()
+        : new Date().toISOString();
+
+    const serviceName = String(item.operator_name || 'Unknown').trim();
+    const customerNo = String(item.number || '').replace(/\s+/g, '');
+
+    let operatorRef = String(item.operator_ref || '').trim();
+    if (item.recharge_type === 'GiftCards' && operatorRef) {
+      try {
+        const parsedRef = JSON.parse(operatorRef) as { code?: string };
+        if (parsedRef && parsedRef.code) {
+          operatorRef = String(parsedRef.code);
+        }
+      } catch {
+        // keep raw operatorRef
+      }
+    }
+
+    rows.push({
+      txnId,
+      source: 'egpayment',
+      service: classifyService(serviceName),
+      serviceName,
+      customerNo,
+      occurredAt,
+      status,
+      statusRaw,
+      operatorRef,
+      amountPaise,
+      discountPct,
+      discountPaise,
+    });
+
+    totalPaise += amountPaise;
+  }
+
+  return {
+    ok: true,
+    source: 'egpayment',
+    parserVersion: PARSER_VERSION,
+    capturedAt: new Date().toISOString(),
+    balancePaise,
+    commissionPaise: null,
+    pageTotals: {
+      amountPaise: totalPaise,
+    },
+    rows,
+  };
+}

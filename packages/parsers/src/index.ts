@@ -2,12 +2,13 @@ import type { ParseResult } from '@walletsync/contract';
 import { parse as parseSimpleWallet, PARSER_VERSION as SW_VERSION } from './simplewallet/transactionHistory';
 import {
   parseEgPayment,
+  parseEgPaymentApiHistory,
   extractEgPaymentBalancePaise,
   PARSER_VERSION as EG_VERSION,
 } from './egpayment/transactionHistory';
 
 export { parseSimpleWallet, SW_VERSION };
-export { parseEgPayment, extractEgPaymentBalancePaise, EG_VERSION };
+export { parseEgPayment, parseEgPaymentApiHistory, extractEgPaymentBalancePaise, EG_VERSION };
 export const PARSER_VERSION = '1.0.0';
 
 // Auto-click engine for SimpleWallet (ADR 005)

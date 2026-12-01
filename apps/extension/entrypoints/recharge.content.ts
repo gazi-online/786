@@ -6,8 +6,10 @@ import {
   findEgPaymentMobileInput,
   findRechargeRowInTable,
   parseEgPayment,
+  parseEgPaymentApiHistory,
   extractEgPaymentBalancePaise,
   EG_VERSION,
+  type EgPaymentApiHistoryItem,
   parseMobileRechargeRows,
   parseSimpleWalletHeaderStats,
   selectOperatorCard,
@@ -54,33 +56,55 @@ export default defineContentScript({
 
     async function syncEgPaymentHistorySilently(forceSend = false) {
       if (!isEgPaymentPortal) return null;
-      const liveBalance = extractEgPaymentBalancePaise(
-        document,
-        (() => {
-          try {
-            return window.localStorage.getItem('walletBalance');
-          } catch {
-            return null;
-          }
-        })(),
-      );
 
       try {
         let parsed: ParseResult | null = null;
-        try {
-          const res = await fetch('https://egpayment.com/users/recharge_history', {
-            credentials: 'include',
-            cache: 'no-store',
-          });
-          if (res.ok) {
-            const html = await res.text();
-            const candidate = parseEgPayment(html);
-            if (candidate.ok) {
-              parsed = candidate;
-            }
+        let apiBalancePaise: number | null = null;
+
+        // Primary: fetch live balance & history directly from paybyapis.com in MAIN world using window.authData
+        const stateRes = (await chrome.runtime
+          .sendMessage({ type: 'EG_MAIN_WORLD_FETCH_STATE' })
+          .catch(() => null)) as
+          | { ok?: boolean; earnings?: string | null; historyData?: EgPaymentApiHistoryItem[] }
+          | null;
+
+        if (stateRes?.ok) {
+          apiBalancePaise = extractEgPaymentBalancePaise(document, stateRes.earnings ?? null);
+          if (Array.isArray(stateRes.historyData) && stateRes.historyData.length > 0) {
+            parsed = parseEgPaymentApiHistory(stateRes.historyData, apiBalancePaise);
           }
-        } catch {
-          // ignore fetch error and fall back to balance-only sync if available
+        }
+
+        const liveBalance =
+          apiBalancePaise ??
+          extractEgPaymentBalancePaise(
+            document,
+            (() => {
+              try {
+                return window.localStorage.getItem('walletBalance');
+              } catch {
+                return null;
+              }
+            })(),
+          );
+
+        // Fallback: try fetching recharge_history HTML if MAIN world API returned no rows
+        if (!parsed) {
+          try {
+            const res = await fetch('https://egpayment.com/users/recharge_history', {
+              credentials: 'include',
+              cache: 'no-store',
+            });
+            if (res.ok) {
+              const html = await res.text();
+              const candidate = parseEgPayment(html);
+              if (candidate.ok) {
+                parsed = candidate;
+              }
+            }
+          } catch {
+            // ignore fetch error and fall back to balance-only sync if available
+          }
         }
 
         const result: ParseResult | null = parsed

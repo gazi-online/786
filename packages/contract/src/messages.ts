@@ -200,6 +200,11 @@ export const EgMainWorldFillAmountMessageSchema = z.object({
 });
 export type EgMainWorldFillAmountMessage = z.infer<typeof EgMainWorldFillAmountMessageSchema>;
 
+export const EgMainWorldFetchStateMessageSchema = z.object({
+  type: z.literal('EG_MAIN_WORLD_FETCH_STATE'),
+});
+export type EgMainWorldFetchStateMessage = z.infer<typeof EgMainWorldFetchStateMessageSchema>;
+
 export const BackgroundMessageSchema = z.discriminatedUnion('type', [
   ContentParsedPageMessageSchema,
   ContentParserErrorMessageSchema,
@@ -211,6 +216,7 @@ export const BackgroundMessageSchema = z.discriminatedUnion('type', [
   DispatchRechargeNowMessageSchema,
   LookupOperatorOnPortalMessageSchema,
   EgMainWorldFillAmountMessageSchema,
+  EgMainWorldFetchStateMessageSchema,
 ]);
 export type BackgroundMessage = z.infer<typeof BackgroundMessageSchema>;
 
@@ -296,7 +302,11 @@ export function validateBackgroundMessage(
   }
 
   // Content script messages from recharge runner
-  if (msg.type === 'PORTAL_RECHARGE_RESULT' || msg.type === 'EG_MAIN_WORLD_FILL_AMOUNT') {
+  if (
+    msg.type === 'PORTAL_RECHARGE_RESULT' ||
+    msg.type === 'EG_MAIN_WORLD_FILL_AMOUNT' ||
+    msg.type === 'EG_MAIN_WORLD_FETCH_STATE'
+  ) {
     if (!sender.tab || !sender.tab.url) {
       return { ok: false, reason: 'missing_tab_url' };
     }
