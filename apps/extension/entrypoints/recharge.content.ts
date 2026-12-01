@@ -134,6 +134,11 @@ export default defineContentScript({
     }
 
     if (isEgPaymentPortal) {
+      window.addEventListener('storage', (e) => {
+        if (e.key === 'walletBalance') {
+          void syncEgPaymentHistorySilently();
+        }
+      });
       setTimeout(() => {
         triggerEgBalanceRefresh();
       }, 500);
@@ -149,7 +154,7 @@ export default defineContentScript({
             }, 1200);
           }
         });
-      }, 45000);
+      }, 12000);
     }
 
     // Clean any legacy injected artifacts
@@ -498,6 +503,7 @@ export default defineContentScript({
 
             // Also ingest any updated transaction rows into WalletSync
             if (order.source === 'egpayment') {
+              triggerEgBalanceRefresh();
               setTimeout(() => {
                 void syncEgPaymentHistorySilently(true);
               }, 1200);
