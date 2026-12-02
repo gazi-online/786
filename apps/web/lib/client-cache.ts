@@ -10,8 +10,22 @@
 const memoryCache = new Map<string, { data: unknown; timestamp: number }>();
 
 const CACHE_PREFIX = 'ws_cache_v2_';
+const CONSENT_STORAGE_KEY = 'ws_privacy_consent_v1';
+
+function isFastCacheAllowed(): boolean {
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined') return true;
+  try {
+    const raw = localStorage.getItem(CONSENT_STORAGE_KEY);
+    if (!raw) return true;
+    const parsed = JSON.parse(raw) as { fastCache?: boolean };
+    return parsed?.fastCache !== false;
+  } catch {
+    return true;
+  }
+}
 
 export function getClientCache<T>(key: string, maxAgeMs = 15 * 60_000): T | null {
+  if (!isFastCacheAllowed()) return null;
   // 1. Try in-memory first (0ms latency, works in both browser and test environments)
   const mem = memoryCache.get(key);
   if (mem && Date.now() - mem.timestamp < maxAgeMs) {
@@ -38,6 +52,7 @@ export function getClientCache<T>(key: string, maxAgeMs = 15 * 60_000): T | null
 }
 
 export function setClientCache<T>(key: string, data: T): void {
+  if (!isFastCacheAllowed()) return;
   const entry = { data, timestamp: Date.now() };
   memoryCache.set(key, entry);
 
