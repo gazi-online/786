@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { AppLayout } from '@/components/AppLayout';
 import { useI18n } from '@/lib/i18n-context';
 import { formatPaise } from '@/lib/i18n';
+import { getClientCache, setClientCache } from '@/lib/client-cache';
 import {
   BarChart,
   Bar,
@@ -61,19 +62,29 @@ export default function ReportsPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    loadReports();
+    const cached = getClientCache<ReportData>('reports_data');
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    }
+    loadReports(Boolean(cached));
   }, []);
 
-  async function loadReports() {
-    setLoading(true);
+  async function loadReports(silent = false) {
+    if (!silent) {
+      setLoading(true);
+    }
     setError(null);
     try {
       const res = await fetch('/api/v1/reports');
       if (!res.ok) throw new Error('Failed to load reports');
       const json = await res.json();
       setData(json);
+      setClientCache('reports_data', json);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Error fetching reports');
+      if (!silent) {
+        setError(err instanceof Error ? err.message : 'Error fetching reports');
+      }
     } finally {
       setLoading(false);
     }
@@ -103,7 +114,7 @@ export default function ReportsPage() {
             <span>{t.transactions.exportCsv}</span>
           </a>
           <button
-            onClick={loadReports}
+            onClick={() => loadReports(false)}
             disabled={loading}
             className="p-2 text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
             title={t.common.refresh}
@@ -135,7 +146,7 @@ export default function ReportsPage() {
           <h3 className="font-semibold text-red-900 dark:text-red-200">{t.common.error}</h3>
           <p className="text-xs text-red-600 dark:text-red-400 mt-1 mb-4">{error}</p>
           <button
-            onClick={loadReports}
+            onClick={() => loadReports(false)}
             className="px-4 py-2 text-xs font-semibold rounded-lg bg-red-600 text-white hover:bg-red-700"
           >
             {t.common.retry}

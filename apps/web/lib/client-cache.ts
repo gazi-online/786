@@ -11,7 +11,7 @@ const memoryCache = new Map<string, { data: unknown; timestamp: number }>();
 
 const CACHE_PREFIX = 'ws_cache_v2_';
 
-export function getClientCache<T>(key: string, maxAgeMs = 60_000): T | null {
+export function getClientCache<T>(key: string, maxAgeMs = 15 * 60_000): T | null {
   // 1. Try in-memory first (0ms latency, works in both browser and test environments)
   const mem = memoryCache.get(key);
   if (mem && Date.now() - mem.timestamp < maxAgeMs) {

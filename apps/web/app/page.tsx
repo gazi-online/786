@@ -495,6 +495,10 @@ export default function DashboardPage() {
 
   // 1. Initial data fetch with instant 0ms client-side cache & continuous 5s auto-fetch
   useEffect(() => {
+    const cachedStats = getClientCache<typeof portalStats>('portal_stats');
+    if (cachedStats) {
+      setPortalStats((prev) => ({ ...prev, ...cachedStats }));
+    }
     const cached = getClientCache<ApiTransaction[]>('dashboard_txns');
     if (cached && cached.length > 0) {
       // Deduplicate cached records immediately in case previous sessions saved duplicates
@@ -597,6 +601,10 @@ export default function DashboardPage() {
   }, []);
 
   async function fetchTransactions(silent = false) {
+    const cachedStats = getClientCache<typeof portalStats>('portal_stats');
+    if (cachedStats) {
+      setPortalStats((prev) => ({ ...prev, ...cachedStats }));
+    }
     const cached = getClientCache<ApiTransaction[]>('dashboard_txns');
     if (!silent && (!cached || cached.length === 0)) {
       setLoading(true);
@@ -620,10 +628,14 @@ export default function DashboardPage() {
       const items: ApiTransaction[] = data.items || [];
 
       if (data.portalStats) {
-        setPortalStats((prev) => ({
-          ...prev,
-          ...data.portalStats,
-        }));
+        setPortalStats((prev) => {
+          const next = {
+            ...prev,
+            ...data.portalStats,
+          };
+          setClientCache('portal_stats', next);
+          return next;
+        });
       }
 
       setTransactions((prev) => {
