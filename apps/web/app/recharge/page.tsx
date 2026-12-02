@@ -6,6 +6,7 @@ import { AppLayout } from '@/components/AppLayout';
 import { useI18n } from '@/lib/i18n-context';
 import { formatPaise, formatKolkataDate } from '@/lib/i18n';
 import { getClientCache, setClientCache } from '@/lib/client-cache';
+import { CacheSyncToast } from '@/components/CacheSyncToast';
 import {
   Zap,
   Clock,
@@ -74,6 +75,8 @@ export default function RechargePage() {
   const [orders, setOrders] = useState<RechargeOrder[]>([]);
   const [ordersLimit, setOrdersLimit] = useState<number>(10);
   const [loadingOrders, setLoadingOrders] = useState(true);
+  const [cacheHit, setCacheHit] = useState(false);
+  const [liveSynced, setLiveSynced] = useState(false);
   const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<RechargeOrder | null>(null);
 
@@ -207,6 +210,7 @@ export default function RechargePage() {
         const nextOrders = data.orders || [];
         setOrders(nextOrders);
         setClientCache('recharge_orders', nextOrders);
+        setLiveSynced(true);
       }
     } catch {
       // offline fallback
@@ -270,10 +274,12 @@ export default function RechargePage() {
     if (cachedOrders && cachedOrders.length > 0) {
       setOrders(cachedOrders);
       setLoadingOrders(false);
+      setCacheHit(true);
     }
     const cachedStats = getClientCache<typeof portalStats>('portal_stats');
     if (cachedStats) {
       setPortalStats((prev) => ({ ...prev, ...cachedStats }));
+      setCacheHit(true);
     }
   }, []);
 
@@ -1596,6 +1602,7 @@ export default function RechargePage() {
           </div>
         </div>
       )}
+      <CacheSyncToast cacheHit={cacheHit} liveSynced={liveSynced} />
     </AppLayout>
   );
 }

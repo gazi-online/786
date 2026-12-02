@@ -7,6 +7,7 @@ import { AppLayout } from '@/components/AppLayout';
 import { useI18n } from '@/lib/i18n-context';
 import { formatPaise, formatKolkataDate } from '@/lib/i18n';
 import { getClientCache, setClientCache } from '@/lib/client-cache';
+import { CacheSyncToast } from '@/components/CacheSyncToast';
 import {
   CheckCircle2,
   Clock,
@@ -293,6 +294,9 @@ export default function DashboardPage() {
 
 
 
+  const [cacheHit, setCacheHit] = useState(false);
+  const [liveSynced, setLiveSynced] = useState(false);
+
   // Live Portal Stats (Regular Wallet Balance & Disc Commission)
   const [portalStats, setPortalStats] = useState<{
     simplewallet: { balancePaise: number | null; commissionPaise: number | null; updatedAt: string | null };
@@ -498,9 +502,11 @@ export default function DashboardPage() {
     const cachedStats = getClientCache<typeof portalStats>('portal_stats');
     if (cachedStats) {
       setPortalStats((prev) => ({ ...prev, ...cachedStats }));
+      setCacheHit(true);
     }
     const cached = getClientCache<ApiTransaction[]>('dashboard_txns');
     if (cached && cached.length > 0) {
+      setCacheHit(true);
       // Deduplicate cached records immediately in case previous sessions saved duplicates
       const dedupMap = new Map<string, ApiTransaction>();
       for (const c of cached) {
@@ -637,6 +643,7 @@ export default function DashboardPage() {
           return next;
         });
       }
+      setLiveSynced(true);
 
       setTransactions((prev) => {
         // If background silent poll returns empty, preserve previous transactions to prevent flash of empty state
@@ -3165,6 +3172,7 @@ export default function DashboardPage() {
           <span>{syncToastMessage}</span>
         </div>
       )}
+      <CacheSyncToast cacheHit={cacheHit} liveSynced={liveSynced} />
     </AppLayout>
   );
 }

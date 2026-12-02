@@ -5,6 +5,7 @@ import { AppLayout } from '@/components/AppLayout';
 import { useI18n } from '@/lib/i18n-context';
 import { formatPaise } from '@/lib/i18n';
 import { getClientCache, setClientCache } from '@/lib/client-cache';
+import { CacheSyncToast } from '@/components/CacheSyncToast';
 import {
   BarChart,
   Bar,
@@ -60,12 +61,15 @@ export default function ReportsPage() {
   const [data, setData] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [cacheHit, setCacheHit] = useState(false);
+  const [liveSynced, setLiveSynced] = useState(false);
 
   useEffect(() => {
     const cached = getClientCache<ReportData>('reports_data');
     if (cached) {
       setData(cached);
       setLoading(false);
+      setCacheHit(true);
     }
     loadReports(Boolean(cached));
   }, []);
@@ -81,6 +85,7 @@ export default function ReportsPage() {
       const json = await res.json();
       setData(json);
       setClientCache('reports_data', json);
+      setLiveSynced(true);
     } catch (err: unknown) {
       if (!silent) {
         setError(err instanceof Error ? err.message : 'Error fetching reports');
@@ -347,6 +352,7 @@ export default function ReportsPage() {
           </div>
         </div>
       )}
+      <CacheSyncToast cacheHit={cacheHit} liveSynced={liveSynced} />
     </AppLayout>
   );
 }
