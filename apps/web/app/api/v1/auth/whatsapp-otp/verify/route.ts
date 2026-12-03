@@ -10,6 +10,14 @@ const VerifyOtpSchema = z.object({
   phone: z.string().trim().min(10).max(20),
   otp: z.string().trim().regex(/^\d{6}$/, 'OTP must be 6 digits'),
   challengeToken: z.string().trim().min(10),
+  clientLocation: z
+    .object({
+      lat: z.number().min(-90).max(90).nullable().optional(),
+      lon: z.number().min(-180).max(180).nullable().optional(),
+      accuracy: z.number().nonnegative().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -149,6 +157,7 @@ export async function POST(req: NextRequest) {
     method: 'WhatsApp OTP',
     identifier: normalizedPhone,
     headers: req.headers,
+    clientLocation: parsed.data.clientLocation ?? null,
   });
 
   return response;

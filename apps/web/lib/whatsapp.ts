@@ -195,15 +195,56 @@ function summarizeUserAgent(ua: string | null): string {
   return `${browser} (${os})`;
 }
 
+export interface ClientGeoLocation {
+  lat?: number | null | undefined;
+  lon?: number | null | undefined;
+  accuracy?: number | null | undefined;
+}
+
 export interface LoginAlertParams {
   method: 'WhatsApp OTP' | 'Email & Password';
   identifier: string;
   headers: Headers;
+  clientLocation?: ClientGeoLocation | null | undefined;
+}
+
+async function reverseGeocodePlace(lat: number, lon: number): Promise<string | null> {
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&zoom=14`,
+      {
+        headers: { 'User-Agent': 'WalletSync/1.0' },
+        signal: AbortSignal.timeout(1800),
+      },
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      address?: {
+        suburb?: string;
+        village?: string;
+        town?: string;
+        city?: string;
+        county?: string;
+        state_district?: string;
+        state?: string;
+        country_code?: string;
+      };
+    };
+    const addr = data?.address;
+    if (!addr) return null;
+    const locality = addr.suburb || addr.village || addr.town || addr.city || addr.county;
+    const state = addr.state_district || addr.state;
+    const country = addr.country_code ? addr.country_code.toUpperCase() : '';
+    const parts = [locality, state, country].filter(Boolean);
+    return parts.length > 0 ? parts.join(', ') : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
- * Sends a non-blocking login alert with current IP, Vercel Geo location, device info,
- * and timestamp to the authorized merchant WhatsApp number.
+ * Sends a non-blocking login alert with precise browser GPS location (when permitted)
+ * or Vercel IP Geo fallback, IP address, device info, and timestamp.
  */
 export function notifyLoginWhatsApp(params: LoginAlertParams): void {
   const ip =
@@ -220,27 +261,54 @@ export function notifyLoginWhatsApp(params: LoginAlertParams): void {
   }
   const region = params.headers.get('x-vercel-ip-country-region') || '';
   const country = params.headers.get('x-vercel-ip-country') || '';
-  const lat = params.headers.get('x-vercel-ip-latitude') || '';
-  const lon = params.headers.get('x-vercel-ip-longitude') || '';
+  const ipLat = params.headers.get('x-vercel-ip-latitude') || '';
+  const ipLon = params.headers.get('x-vercel-ip-longitude') || '';
 
-  const locationParts = [city, region, country].filter(Boolean);
-  const locationText = locationParts.length > 0 ? locationParts.join(', ') : 'Unknown Location';
+  const gpsLat = params.clientLocation?.lat;
+  const gpsLon = params.clientLocation?.lon;
+  const hasValidGps =
+    typeof gpsLat === 'number' &&
+    typeof gpsLon === 'number' &&
+    Number.isFinite(gpsLat) &&
+    Number.isFinite(gpsLon) &&
+    gpsLat >= -90 &&
+    gpsLat <= 90 &&
+    gpsLon >= -180 &&
+    gpsLon <= 180;
+
+  const lat = hasValidGps ? gpsLat.toFixed(6) : ipLat;
+  const lon = hasValidGps ? gpsLon.toFixed(6) : ipLon;
+  const accuracyText =
+    hasValidGps && typeof params.clientLocation?.accuracy === 'number' && Number.isFinite(params.clientLocation.accuracy)
+      ? ` (GPS ±${Math.round(params.clientLocation.accuracy)}m)`
+      : hasValidGps
+        ? ' (GPS)'
+        : ' (IP Approx)';
+
+  const ipLocationParts = [city, region, country].filter(Boolean);
+  const fallbackLocationText =
+    ipLocationParts.length > 0 ? ipLocationParts.join(', ') : 'Unknown Location';
   const deviceText = summarizeUserAgent(params.headers.get('user-agent'));
   const timeText = formatKolkataDate(new Date().toISOString());
 
-  const lines = [
-    '🔐 নতুন লগইন অ্যালার্ট (WalletSync)',
-    '',
-    `👤 ইউজার: ${params.identifier}`,
-    `🔑 মেথড: ${params.method}`,
-    `📍 লোকেশন: ${locationText}`,
-    ...(lat && lon ? [`🗺️ ম্যাপ: https://maps.google.com/?q=${lat},${lon}`] : []),
-    `🌐 IP: ${ip}`,
-    `💻 ডিভাইস: ${deviceText}`,
-    `📅 সময়: ${timeText}`,
-  ];
+  void (async () => {
+    const gpsPlace = hasValidGps ? await reverseGeocodePlace(gpsLat, gpsLon) : null;
+    const locationText = `${gpsPlace || fallbackLocationText}${accuracyText}`;
 
-  notifyMerchantWhatsApp(lines.join('\n'));
+    const lines = [
+      '🔐 নতুন লগইন অ্যালার্ট (WalletSync)',
+      '',
+      `👤 ইউজার: ${params.identifier}`,
+      `🔑 মেথড: ${params.method}`,
+      `📍 লোকেশন: ${locationText}`,
+      ...(lat && lon ? [`🗺️ ম্যাপ: https://maps.google.com/?q=${lat},${lon}`] : []),
+      `🌐 IP: ${ip}`,
+      `💻 ডিভাইস: ${deviceText}`,
+      `📅 সময়: ${timeText}`,
+    ];
+
+    notifyMerchantWhatsApp(lines.join('\n'));
+  })();
 }
 
 function formatOperatorDisplay(operator: string): string {

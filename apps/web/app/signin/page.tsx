@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ShieldCheck,
@@ -29,6 +29,38 @@ export default function SignInPage() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const gpsRef = useRef<{ lat: number; lon: number; accuracy: number } | null>(null);
+
+  const captureGpsLocation = (timeoutMs = 3500): Promise<{ lat: number; lon: number; accuracy: number } | null> => {
+    if (gpsRef.current) return Promise.resolve(gpsRef.current);
+    if (typeof window === 'undefined' || !('geolocation' in navigator)) {
+      return Promise.resolve(null);
+    }
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(gpsRef.current), timeoutMs);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          clearTimeout(timer);
+          const loc = {
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+            accuracy: pos.coords.accuracy,
+          };
+          gpsRef.current = loc;
+          resolve(loc);
+        },
+        () => {
+          clearTimeout(timer);
+          resolve(gpsRef.current);
+        },
+        { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 60_000 },
+      );
+    });
+  };
+
+  useEffect(() => {
+    void captureGpsLocation(6000);
+  }, []);
 
   const redirectAfterLogin = () => {
     const searchParams = new URLSearchParams(window.location.search);
@@ -42,10 +74,11 @@ export default function SignInPage() {
     setLoading(true);
 
     try {
+      const clientLocation = await captureGpsLocation(2500);
       const res = await fetch('/api/v1/auth/signin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, clientLocation }),
       });
 
       let json: { error?: string } = {};
@@ -110,6 +143,7 @@ export default function SignInPage() {
     setLoading(true);
 
     try {
+      const clientLocation = await captureGpsLocation(2500);
       const res = await fetch('/api/v1/auth/whatsapp-otp/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -117,6 +151,7 @@ export default function SignInPage() {
           phone: waPhone,
           otp: waOtp,
           challengeToken: waChallengeToken,
+          clientLocation,
         }),
       });
 

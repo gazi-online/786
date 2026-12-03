@@ -17,6 +17,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Parse optional body up front so clientLocation is always available even if session already exists
+  let parsedBody: {
+    email?: string;
+    password?: string;
+    clientLocation?: { lat?: number | null; lon?: number | null; accuracy?: number | null } | null;
+  } | null = null;
+  try {
+    parsedBody = await req.json();
+  } catch {
+    // Empty or non-JSON body
+  }
+
   // 2. Resolve session from token / cookie
   let session = await getTenantSession(req);
   let sessionToken: string | null = null;
@@ -28,12 +40,7 @@ export async function POST(req: NextRequest) {
 
   // 3. Fallback: Authenticate via credentials when Supabase Auth URL is not reachable
   if (!session) {
-    let body: { email?: string; password?: string } | null = null;
-    try {
-      body = await req.json();
-    } catch {
-      // Empty or invalid body -> return strict 401
-    }
+    const body = parsedBody;
 
     if (!body || !body.email || !body.password) {
       return NextResponse.json(
@@ -100,6 +107,7 @@ export async function POST(req: NextRequest) {
     method: 'Email & Password',
     identifier: session.user.email || session.user.id,
     headers: req.headers,
+    clientLocation: parsedBody?.clientLocation ?? null,
   });
 
   return response;
