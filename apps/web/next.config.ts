@@ -109,7 +109,7 @@ export default function config(phase: string): NextConfig {
             },
             {
               key: 'Permissions-Policy',
-              value: 'camera=(), microphone=(), geolocation=()',
+              value: 'camera=(), microphone=(), geolocation=(self)',
             },
           ],
         },

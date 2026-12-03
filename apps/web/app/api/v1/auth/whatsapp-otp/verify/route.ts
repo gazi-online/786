@@ -153,7 +153,7 @@ export async function POST(req: NextRequest) {
     maxAge: 60 * 60 * 24 * 7,
   });
 
-  notifyLoginWhatsApp({
+  await notifyLoginWhatsApp({
     method: 'WhatsApp OTP',
     identifier: normalizedPhone,
     headers: req.headers,

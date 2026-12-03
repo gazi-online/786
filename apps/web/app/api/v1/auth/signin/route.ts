@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  notifyLoginWhatsApp({
+  await notifyLoginWhatsApp({
     method: 'Email & Password',
     identifier: session.user.email || session.user.id,
     headers: req.headers,

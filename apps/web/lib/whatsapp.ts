@@ -243,10 +243,16 @@ async function reverseGeocodePlace(lat: number, lon: number): Promise<string | n
 }
 
 /**
- * Sends a non-blocking login alert with precise browser GPS location (when permitted)
+ * Sends a login alert with precise browser GPS location (when permitted)
  * or Vercel IP Geo fallback, IP address, device info, and timestamp.
  */
-export function notifyLoginWhatsApp(params: LoginAlertParams): void {
+export async function notifyLoginWhatsApp(params: LoginAlertParams): Promise<void> {
+  if (process.env.WHATSAPP_NOTIFY_ENABLED === 'false') return;
+  const notifyPhone =
+    process.env.WHATSAPP_NOTIFY_PHONE || process.env.WHATSAPP_NOTIFY_NUMBER;
+  const apiKey = process.env.OPENWA_API_KEY || process.env.WHATSAPP_API_KEY;
+  if (!notifyPhone || !apiKey) return;
+
   const ip =
     params.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
     params.headers.get('x-real-ip') ||
@@ -291,24 +297,28 @@ export function notifyLoginWhatsApp(params: LoginAlertParams): void {
   const deviceText = summarizeUserAgent(params.headers.get('user-agent'));
   const timeText = formatKolkataDate(new Date().toISOString());
 
-  void (async () => {
-    const gpsPlace = hasValidGps ? await reverseGeocodePlace(gpsLat, gpsLon) : null;
-    const locationText = `${gpsPlace || fallbackLocationText}${accuracyText}`;
+  const gpsPlace = hasValidGps ? await reverseGeocodePlace(gpsLat, gpsLon) : null;
+  const locationText = `${gpsPlace || fallbackLocationText}${accuracyText}`;
 
-    const lines = [
-      '🔐 নতুন লগইন অ্যালার্ট (WalletSync)',
-      '',
-      `👤 ইউজার: ${params.identifier}`,
-      `🔑 মেথড: ${params.method}`,
-      `📍 লোকেশন: ${locationText}`,
-      ...(lat && lon ? [`🗺️ ম্যাপ: https://maps.google.com/?q=${lat},${lon}`] : []),
-      `🌐 IP: ${ip}`,
-      `💻 ডিভাইস: ${deviceText}`,
-      `📅 সময়: ${timeText}`,
-    ];
+  const lines = [
+    '🔐 নতুন লগইন অ্যালার্ট (WalletSync)',
+    '',
+    `👤 ইউজার: ${params.identifier}`,
+    `🔑 মেথড: ${params.method}`,
+    `📍 লোকেশন: ${locationText}`,
+    ...(lat && lon ? [`🗺️ ম্যাপ: https://maps.google.com/?q=${lat},${lon}`] : []),
+    `🌐 IP: ${ip}`,
+    `💻 ডিভাইস: ${deviceText}`,
+    `📅 সময়: ${timeText}`,
+  ];
 
-    notifyMerchantWhatsApp(lines.join('\n'));
-  })();
+  await sendWhatsAppMessage({
+    phone: notifyPhone,
+    text: lines.join('\n'),
+    apiKey,
+  }).catch((err) => {
+    console.error('[WhatsApp Notify] Failed to send login alert:', err);
+  });
 }
 
 function formatOperatorDisplay(operator: string): string {

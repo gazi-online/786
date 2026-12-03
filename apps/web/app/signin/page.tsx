@@ -29,33 +29,46 @@ export default function SignInPage() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [gpsStatus, setGpsStatus] = useState<'pending' | 'ready' | 'denied'>('pending');
   const gpsRef = useRef<{ lat: number; lon: number; accuracy: number } | null>(null);
 
-  const captureGpsLocation = (timeoutMs = 3500): Promise<{ lat: number; lon: number; accuracy: number } | null> => {
+  const captureGpsLocation = (timeoutMs = 4500): Promise<{ lat: number; lon: number; accuracy: number } | null> => {
     if (gpsRef.current) return Promise.resolve(gpsRef.current);
     if (typeof window === 'undefined' || !('geolocation' in navigator)) {
+      setGpsStatus('denied');
       return Promise.resolve(null);
     }
-    return new Promise((resolve) => {
-      const timer = setTimeout(() => resolve(gpsRef.current), timeoutMs);
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          clearTimeout(timer);
-          const loc = {
-            lat: pos.coords.latitude,
-            lon: pos.coords.longitude,
-            accuracy: pos.coords.accuracy,
-          };
-          gpsRef.current = loc;
-          resolve(loc);
-        },
-        () => {
-          clearTimeout(timer);
-          resolve(gpsRef.current);
-        },
-        { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 60_000 },
-      );
-    });
+
+    const tryGet = (highAccuracy: boolean, ms: number) =>
+      new Promise<{ lat: number; lon: number; accuracy: number } | null>((resolve) => {
+        const timer = setTimeout(() => resolve(null), ms);
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            clearTimeout(timer);
+            const loc = {
+              lat: pos.coords.latitude,
+              lon: pos.coords.longitude,
+              accuracy: pos.coords.accuracy,
+            };
+            gpsRef.current = loc;
+            setGpsStatus('ready');
+            resolve(loc);
+          },
+          () => {
+            clearTimeout(timer);
+            resolve(null);
+          },
+          { enableHighAccuracy: highAccuracy, timeout: ms, maximumAge: 60_000 },
+        );
+      });
+
+    return (async () => {
+      const accurate = await tryGet(true, timeoutMs);
+      if (accurate) return accurate;
+      const fallback = await tryGet(false, 3000);
+      if (!fallback) setGpsStatus('denied');
+      return fallback;
+    })();
   };
 
   useEffect(() => {
@@ -415,7 +428,27 @@ export default function SignInPage() {
           </form>
         )}
 
-        <div className="mt-6 pt-6 border-t border-slate-800 text-center">
+        <div className="mt-4 flex items-center justify-center">
+          {gpsStatus === 'ready' ? (
+            <span className="text-[11px] text-emerald-400/90">
+              📍 Precise GPS location ready
+            </span>
+          ) : gpsStatus === 'denied' ? (
+            <button
+              type="button"
+              onClick={() => void captureGpsLocation(5000)}
+              className="text-[11px] text-amber-400 hover:underline cursor-pointer"
+            >
+              📍 Location blocked — click to retry or allow in browser address bar
+            </button>
+          ) : (
+            <span className="text-[11px] text-slate-500">
+              📍 Detecting precise location...
+            </span>
+          )}
+        </div>
+
+        <div className="mt-4 pt-5 border-t border-slate-800 text-center">
           <p className="text-sm text-slate-400">
             Don&apos;t have an account?{' '}
             <Link href="/signup" className="text-emerald-400 hover:text-emerald-300 font-medium">
