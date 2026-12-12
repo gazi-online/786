@@ -86,6 +86,7 @@ export function isAllowedWebAppUrl(rawUrl?: string | null): boolean {
       hostname === 'gonline.dpdns.org' ||
       hostname === 'walletsync-seven.vercel.app' ||
       hostname.endsWith('.vercel.app') ||
+      hostname.endsWith('.netlify.app') ||
       hostname === 'localhost' ||
       hostname === '127.0.0.1'
     );

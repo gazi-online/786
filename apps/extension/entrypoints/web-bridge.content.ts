@@ -4,6 +4,7 @@ export default defineContentScript({
   matches: [
     'https://gonline.dpdns.org/*',
     'https://walletsync-seven.vercel.app/*',
+    'https://*.netlify.app/*',
     'http://localhost:3000/*',
   ],
   runAt: 'document_idle',
