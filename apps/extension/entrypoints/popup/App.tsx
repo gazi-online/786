@@ -92,8 +92,13 @@ export default function App() {
     const storage = await getStorage();
     setData(storage);
     const currentApi = (storage.apiUrl || '').trim().replace(/\/+$/, '');
-    if (!currentApi || currentApi.includes('walletsync-seven.vercel.app') || currentApi.includes('example.com')) {
-      const liveUrl = 'https://gonline.dpdns.org';
+    if (
+      !currentApi ||
+      currentApi.includes('gdms.qd.je') ||
+      currentApi.includes('walletsync-seven.vercel.app') ||
+      currentApi.includes('example.com')
+    ) {
+      const liveUrl = 'https://gdms.qd.je';
       await setStorage({ apiUrl: liveUrl });
       setPairingApiUrl(liveUrl);
     } else {
@@ -407,10 +412,10 @@ export default function App() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setPairingApiUrl('https://gonline.dpdns.org')}
+                    onClick={() => setPairingApiUrl('https://gdms.qd.je')}
                     className="text-emerald-400 hover:underline font-bold"
                   >
-                    gonline.dpdns.org
+                    gdms.qd.je
                   </button>
                   <button
                     type="button"
@@ -1255,10 +1260,10 @@ export default function App() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setPairingApiUrl('https://gonline.dpdns.org')}
+                      onClick={() => setPairingApiUrl('https://gdms.qd.je')}
                       className="text-[9px] text-emerald-400 hover:underline font-bold"
                     >
-                      gonline.dpdns.org
+                      gdms.qd.je
                     </button>
                     <button
                       type="button"

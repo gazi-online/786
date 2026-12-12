@@ -64,7 +64,7 @@ export const DEFAULT_STORAGE: StorageData = {
   apiUrl:
     typeof __BUILD_API_URL__ !== 'undefined' && __BUILD_API_URL__
       ? __BUILD_API_URL__
-      : 'https://gonline.dpdns.org',
+      : 'https://gdms.qd.je',
   portalUrl: 'https://simplewallet.in/web/MyTrans.aspx?ST=1&mID=824&PID=821',
   status: 'ok',
   lastSyncTime: null,
@@ -86,7 +86,17 @@ export const DEFAULT_STORAGE: StorageData = {
 
 export async function getStorage(): Promise<StorageData> {
   const result = await chrome.storage.local.get(null);
-  return { ...DEFAULT_STORAGE, ...result } as StorageData;
+  const merged = { ...DEFAULT_STORAGE, ...result } as StorageData;
+  const curApi = (merged.apiUrl || '').trim();
+  if (
+    !curApi ||
+    curApi.includes('gonline.dpdns.org') ||
+    curApi.includes('walletsync-seven.vercel.app') ||
+    curApi.includes('example.com')
+  ) {
+    merged.apiUrl = 'https://gdms.qd.je';
+  }
+  return merged;
 }
 
 export async function setStorage(data: Partial<StorageData>): Promise<void> {
