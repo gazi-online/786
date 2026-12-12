@@ -12,6 +12,7 @@ import {
   MessageCircle,
   Smartphone,
   KeyRound,
+  Download,
 } from 'lucide-react';
 
 export default function SignInPage() {
@@ -455,6 +456,14 @@ export default function SignInPage() {
               Create Workspace
             </Link>
           </p>
+          <a
+            href="/downloads/walletsync-extension.zip"
+            download="walletsync-extension.zip"
+            className="mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700/80 bg-slate-800/60 hover:bg-slate-800 hover:border-emerald-500/50 px-4 py-2.5 text-xs font-medium text-slate-200 transition-all"
+          >
+            <Download className="w-4 h-4 text-emerald-400" />
+            <span>Download Chrome Extension (.zip)</span>
+          </a>
         </div>
       </div>
     </div>

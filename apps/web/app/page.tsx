@@ -31,7 +31,7 @@ import {
   Zap,
   Ban,
   Radio,
-
+  Download,
 } from 'lucide-react';
 import {
   lookupTelecomDetails,
@@ -1237,6 +1237,16 @@ export default function DashboardPage() {
             <RefreshCw className={`w-3.5 h-3.5 ${isSyncingAll ? 'animate-spin' : ''}`} />
             <span>{isSyncingAll ? 'Syncing...' : 'Sync All'}</span>
           </button>
+
+          <a
+            href="/downloads/walletsync-extension.zip"
+            download="walletsync-extension.zip"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 transition-colors cursor-pointer"
+            title="Download WalletSync Chrome Extension (.zip)"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Extension</span>
+          </a>
 
           <button
             type="button"
