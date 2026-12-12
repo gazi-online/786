@@ -2,6 +2,7 @@ import { defineContentScript } from 'wxt/sandbox';
 
 export default defineContentScript({
   matches: [
+    'https://gdms.qd.je/*',
     'https://gonline.dpdns.org/*',
     'https://walletsync-seven.vercel.app/*',
     'https://*.netlify.app/*',
